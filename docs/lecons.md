@@ -311,6 +311,11 @@ clé    = PBKDF2-SHA256(mot de passe commun, sel "maison-session|", 200 000 tour
 - L'iPhone dessine sa propre roue et ignore ces couleurs : une information portée par la couleur d'un choix doit aussi être écrite (« (déjà saisi) »).
 - À vérifier à chaque nouvel écran : ouvrir une liste sur PC, pas seulement la regarder fermée.
 
+## 25. Transactions et filtres qui ne cèdent pas en silence (revue du 28/11/2026)
+- **Toute transaction ouverte à la main s'annule en cas d'erreur.** Sur une connexion SQLite partagée (`check_same_thread=False` + verrou), un `BEGIN` / `executemany` / `COMMIT` sans `ROLLBACK` laisse, après un échec (disque plein, contrainte), la transaction ouverte : les écritures suivantes ne sont jamais validées et le `BEGIN` suivant échoue. Forme à suivre : `BEGIN` ; `try` … `except BaseException: ROLLBACK; raise` ; `COMMIT` (Transhumance 0.10.2, comme Millésime et carnet).
+- **Un filtre de protection distingue « rien à filtrer » de « filtre illisible ».** Personne inconnue de la source (404) : rien à filtrer. Source injoignable (503, erreur réseau) ou clé refusée (401) : le filtre n'a pas pu lire ; on avertit ou on refuse, jamais `except: pass` qui renvoie une liste vide (Gazette 0.31.5, sujets interdits).
+- **Une erreur avalée laisse au moins une ligne de journal** (`log.warning(..., type(ex).__name__)`), sinon la panne ne s'explique plus. Contrôle : `ruff check app --select S110`.
+
 ## 15. Ce qui reste vrai d'une appli à l'autre
 
 - Une première version qui ne fait que lire se livre en une séance et apprend plus qu'une sonde.
