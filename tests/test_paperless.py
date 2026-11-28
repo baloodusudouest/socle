@@ -211,3 +211,34 @@ def test_fiche_pas_reliee(faux):
     paperless.declarer_service(services, paperless.Paperless("", ""), None, lit="Rien.", ecrit="Rien.",
                                reglage="APP_PAPERLESS_JETON")
     assert services.liste()["services"][0]["etat"] == "pas_relie"
+
+
+# ---------------------------------------------------------------- 0.12.3 (repris de Dîme 1.6.0, revue du 28/11/2026)
+
+def test_completer_avant_envoi_et_modifier(faux, tmp_path):
+    """`completer` donne le type et les étiquettes du moment ; `modifier` pose type et étiquettes d'un document rangé
+    sans retirer celles qui y sont déjà."""
+    c = client(faux)
+    f = file_(tmp_path, c, completer=lambda e: {"type_nom": "Facture", "etiquettes": ["Impôts"]})
+    f.ajouter(cle="d1", source="s1", titre="Facture — essai — 01/12/2026", type_nom="", etiquettes=[], date="2026-12-01")
+    assert f.tour() == {"ranges": 1, "erreurs": 0}
+    d = faux.documents[f.element("d1")["document_id"]]
+    assert d["document_type"] and d["tags"]
+    garde = list(d["tags"])
+    autre = c.etiquette("Revenus 2026")
+    c.modifier(d["id"], None, [autre])
+    assert set(faux.documents[d["id"]]["tags"]) == set(garde) | {autre}
+
+
+def test_rappels_en_echec_journalises(faux, tmp_path, caplog):
+    """Un rappel de l'appli (`apres_range`, `completer`) qui échoue ne bloque pas la file et laisse une ligne de journal."""
+    def casse(_):
+        raise RuntimeError("rappel cassé")
+    c = client(faux)
+    f = file_(tmp_path, c, apres_range=casse, completer=casse)
+    f.ajouter(cle="d2", source="s2", titre="Gazette — essai — 02/12/2026", type_nom="Journal maison", etiquettes=[],
+              date="2026-12-02")
+    with caplog.at_level("WARNING", logger="maison.paperless"):
+        assert f.tour() == {"ranges": 1, "erreurs": 0}
+    textes = " ".join(r.getMessage() for r in caplog.records)
+    assert "complément avant envoi en échec" in textes and "rappel après rangement en échec" in textes
