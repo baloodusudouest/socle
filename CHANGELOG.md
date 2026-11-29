@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.12.4 — 29 novembre 2026 (client Paperless : les documents disparus se voient et repartent sur demande)
+- **Constaté le 29/11/2026** : après une corbeille vidée dans Paperless, Gazette et Dîme disaient encore « rangé » ; « Envoyer les anciens » de Dîme sautait tout ce qui était déjà rangé — impossible de renvoyer ses papiers.
+- **`app/paperless.py` (signé)**, `FileEnvois` : `verifier_ranges()` (un `GET /api/documents/<n>/?fields=id` par envoi rangé ; 404 → `disparu: True` ; panne → rien marqué, journalisée), `disparus()`, `remettre(cle)` (un disparu repart en `attente`, même clé, même titre : le tour cherche d'abord le titre, donc un document restauré entre-temps est retrouvé sans double), `derniere_verification` ; `resume()` gagne `disparus` et `derniere_verification`. **Jamais de renvoi automatique** : un document supprimé exprès ne revient pas seul (choix de Julien du 29/11/2026, bouton manuel). `VERSION` du fichier à jour (restée « 0.12.0 » depuis la 0.12.0).
+- Tests : `test_disparus_verifies_puis_remis`, `test_disparu_restaure_pas_de_double`, `test_verification_en_panne_ne_marque_rien`.
+- Recopié signé dans Gazette et Dîme le même jour (`python tools/diffuser_maison.py --paperless ../gazette ../dime`), avec les boutons « Vérifier dans Paperless » et « Renvoyer les disparus » dans leurs Réglages. **Jamais essayé sur la vraie installation.**
+
 ## 0.12.3 — 28 novembre 2026 (client Paperless : apport de Dîme, plus d'erreur avalée)
 - **`app/paperless.py` (signé)** reprend l'apport de Dîme 1.6.0, resté dans sa seule copie : `Paperless.modifier(doc_id, type_id, etiquettes)` (type et étiquettes d'un document déjà rangé, sans retirer les étiquettes posées) et le rappel `completer` de `FileEnvois` (type et étiquettes du moment, juste avant l'envoi). Valeurs par défaut inchangées : rien ne change pour Gazette.
 - **Plus d'erreur avalée en silence** (revue du 28/11/2026) : un rappel `apres_range` ou `completer` qui échoue écrit une ligne de journal (`maison.paperless`) ; la file continue comme avant.

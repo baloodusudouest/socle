@@ -242,3 +242,61 @@ def test_rappels_en_echec_journalises(faux, tmp_path, caplog):
         assert f.tour() == {"ranges": 1, "erreurs": 0}
     textes = " ".join(r.getMessage() for r in caplog.records)
     assert "complément avant envoi en échec" in textes and "rappel après rangement en échec" in textes
+
+
+def test_disparus_verifies_puis_remis(faux, tmp_path):
+    """0.12.4 : un document rangé puis supprimé dans Paperless (corbeille vidée) est vu « disparu » sur demande, et
+    repart seulement si on le remet ; jamais de renvoi automatique."""
+    c = client(faux)
+    f = file_(tmp_path, c)
+    f.ajouter(cle="a", source="s1", titre="Numéro A")
+    f.ajouter(cle="b", source="s2", titre="Numéro B")
+    f.tour()
+    ida = f.element("a")["document_id"]
+    assert f.verifier_ranges() == {"verifies": 2, "disparus": 0, "erreurs": 0}
+    del faux.documents[ida]                                   # supprimé dans Paperless
+    assert f.verifier_ranges() == {"verifies": 2, "disparus": 1, "erreurs": 0}
+    assert [e["cle"] for e in f.disparus()] == ["a"] and f.resume()["disparus"] == 1
+    assert f.derniere_verification
+    envois = faux.envois
+    f.tour()                                                  # rien ne repart tout seul
+    assert faux.envois == envois
+    assert f.remettre("b") is None                            # pas disparu : refusé
+    assert f.remettre("a")["etat"] == "attente"
+    f.tour()
+    assert faux.envois == envois + 1
+    e = f.element("a")
+    assert e["etat"] == "range" and e["document_id"] != ida and not e["disparu"]
+    assert f.verifier_ranges()["disparus"] == 0
+
+
+def test_disparu_restaure_pas_de_double(faux, tmp_path):
+    """Remis alors que le document est revenu (restauré de la corbeille) : retrouvé par son titre, rien envoyé."""
+    c = client(faux)
+    f = file_(tmp_path, c)
+    f.ajouter(cle="a", source="s1", titre="Numéro A")
+    f.tour()
+    ida = f.element("a")["document_id"]
+    gardé = faux.documents.pop(ida)
+    f.verifier_ranges()
+    faux.documents[ida] = gardé
+    f.remettre("a")
+    envois = faux.envois
+    f.tour()
+    assert faux.envois == envois and f.element("a")["document_id"] == ida
+
+
+def test_verification_en_panne_ne_marque_rien(faux, tmp_path):
+    c = client(faux)
+    f = file_(tmp_path, c)
+    f.ajouter(cle="a", source="s1", titre="Numéro A")
+    f.tour()
+    vrai = faux.transport
+
+    def panne(methode, url, *a, **k):
+        if methode == "GET" and "/api/documents/" in url and "fields=id" in url and "title" not in url:
+            raise OSError("réseau coupé")
+        return vrai(methode, url, *a, **k)
+    c.transport = panne
+    assert f.verifier_ranges() == {"verifies": 0, "disparus": 0, "erreurs": 1}
+    assert not f.disparus()
