@@ -128,11 +128,11 @@ clé    = PBKDF2-SHA256(mot de passe commun, sel "maison-session|", 200 000 tour
 ## 8. Tests
 
 - **Serveur** : un faux service par service extérieur, des données inventées, un relevé de ce qui lui est demandé.
-- **Écran** : un serveur de démonstration lancé par les tests, puis le navigateur sur deux tailles (PC, téléphone). À chaque écran : aucune erreur de page, aucun débordement horizontal.
+- **Écran** : un serveur de démonstration lancé par les tests, puis le navigateur sur trois tailles (PC, iPhone 390 px, petit téléphone 360 px depuis le socle 0.12.5). À chaque écran : aucune erreur de page, **aucune erreur ni avertissement dans la console** (0.12.5 : un `fetch` refusé ou un avertissement Svelte ne fait pas planter la page, seul l'écouteur `console` le voit ; une panne voulue se déclare dans `ouvrir(..., tolere=(…,))`), aucun débordement horizontal.
 - **Attendre, ne pas constater** : `wait_for()` plutôt que `is_visible()` juste après une navigation.
 - **SVG** : `text_content()`, pas `inner_text()`, sur les nœuds de texte d'un dessin.
 - **L'hôte par défaut du client de test** n'est pas celui de la maison : un test qui dépend de l'hôte l'envoie explicitement.
-- **Une route qui n'existe pas** répond 401 sans session et 404 avec : ne pas s'en servir pour vérifier une connexion.
+- **Une adresse de programme qui n'existe pas** (`/api/…`, `/ha/…`, `/externe/…`) répond 401 sans session et 404 en JSON (« Adresse inconnue. ») avec : ne pas s'en servir pour vérifier une connexion. **Jusqu'au socle 0.12.4, c'était faux** : la route d'interface `/{chemin:path}` attrapait aussi ces adresses et rendait `index.html` en 200 ; `api.js` n'arrivait pas à lire le JSON, rendait `null`, et l'écran restait sur « Lecture… » (audit du 12/12/2026, 13 dépôts touchés). La garde `PREFIXES_MACHINE` du socle 0.12.5 est à garder dans toute appli, avec son test `test_adresse_de_programme_inconnue_repond_404`.
 - **Les états rares** (éteint, refus, vide, disque plein) ont chacun leur test : ce sont eux qui cassent quand on change un défaut.
 - Rien n'est publié si les tests échouent : le flux de publication les lance d'abord, serveur puis écran.
 

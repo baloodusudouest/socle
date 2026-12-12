@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.12.5 — 12 décembre 2026 (adresses de programme inconnues : 404 ; tests d'écran plus exigeants)
+- **Constaté à l'audit du 12/12/2026** (« 20 signes ») : la route d'interface `/{chemin:path}` attrapait aussi `/api/…`, `/ha/…` et `/externe/…`. Une adresse inconnue (ancienne version en cache, faute de frappe, appel de Home Assistant retiré) recevait `index.html` en 200 ; `api.js` rendait `null` et l'écran restait sur « Lecture… ».
+- **`app/main.py`** : `PREFIXES_MACHINE = ("api", "ha", "externe")` ; une telle adresse inconnue répond 404 en JSON « Adresse inconnue. » (401 sans session, comme avant). Toute autre adresse rend toujours la page. Motif repris de Registre.
+- **`tests/test_ecran.py`** : `ouvrir` écoute aussi la console (erreurs et avertissements), `tolere=` pour une panne voulue ; troisième taille « petit » (360 × 740).
+- Tests : `test_adresse_de_programme_inconnue_repond_404`, `test_adresse_inconnue_sans_session_reste_fermee`.
+- `docs/lecons.md` § 8 corrigé (la phrase « 404 avec session » était fausse jusqu'ici).
+- Recopié le même jour dans Millésime, Bac à sable, carnet, Chambre noire, Comptoir, Dîme, Douze points, Gazette, Projectionniste, Scriptorium, Sillage et Éphéméride. **Jamais essayé sur la vraie installation.**
+
 ## 0.12.4 — 29 novembre 2026 (client Paperless : les documents disparus se voient et repartent sur demande)
 - **Constaté le 29/11/2026** : après une corbeille vidée dans Paperless, Gazette et Dîme disaient encore « rangé » ; « Envoyer les anciens » de Dîme sautait tout ce qui était déjà rangé — impossible de renvoyer ses papiers.
 - **`app/paperless.py` (signé)**, `FileEnvois` : `verifier_ranges()` (un `GET /api/documents/<n>/?fields=id` par envoi rangé ; 404 → `disparu: True` ; panne → rien marqué, journalisée), `disparus()`, `remettre(cle)` (un disparu repart en `attente`, même clé, même titre : le tour cherche d'abord le titre, donc un document restauré entre-temps est retrouvé sans double), `derniere_verification` ; `resume()` gagne `disparus` et `derniere_verification`. **Jamais de renvoi automatique** : un document supprimé exprès ne revient pas seul (choix de Julien du 29/11/2026, bouton manuel). `VERSION` du fichier à jour (restée « 0.12.0 » depuis la 0.12.0).

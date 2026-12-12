@@ -95,3 +95,24 @@ def test_cookie_secure_seulement_en_https(client):
     assert "secure" in r.headers["set-cookie"].lower()
     r = client.post("/api/connexion", json={"mot_de_passe": MOT_DE_PASSE}, headers={"Origin": "https://nas.exemple.ts.net:8090"})
     assert "secure" in r.headers["set-cookie"].lower()
+
+
+def test_adresse_de_programme_inconnue_repond_404(client, tmp_path):
+    """0.12.5 (audit du 12/12/2026) : /api, /ha, /externe inconnus répondent 404 en JSON, jamais la page d'accueil."""
+    statique = tmp_path / "static"
+    statique.mkdir()
+    (statique / "index.html").write_text("<!doctype html><title>socle</title>")
+    connecter(client)
+    for adresse in ("/api/nexiste-pas", "/api/a-traiter-v2/1", "/ha/nexiste-pas", "/externe/nexiste-pas", "/api"):
+        r = client.get(adresse)
+        assert r.status_code == 404, adresse
+        assert r.headers["content-type"].startswith("application/json"), adresse
+        assert r.json()["detail"] == "Adresse inconnue.", adresse
+    # l'interface, elle, répond toujours, même pour un écran inconnu (le routage se fait dans la page)
+    for adresse in ("/", "/ecran-inconnu", "/apiculture"):
+        r = client.get(adresse)
+        assert r.status_code == 200 and "<title>socle</title>" in r.text, adresse
+
+
+def test_adresse_inconnue_sans_session_reste_fermee(client):
+    assert client.get("/api/nexiste-pas").status_code == 401

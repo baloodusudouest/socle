@@ -1,6 +1,7 @@
 """Tests d'écran (0.6.0) : le socle ouvert dans un vrai navigateur, sur PC et iPhone.
 
-À chaque écran : aucune erreur de page, aucun débordement horizontal. L'Anneau est un faux (aucun réseau).
+À chaque écran : aucune erreur de page, aucune erreur ni avertissement dans la console (0.12.5), aucun débordement
+horizontal, sur PC, iPhone et petit téléphone de 360 px (0.12.5). L'Anneau est un faux (aucun réseau).
 Sautés si Playwright ou l'interface compilée manquent (la CI les installe : voir .github/workflows/tests.yml).
 Le serveur est partagé entre les deux tailles : un test qui change un état le remet comme il l'a trouvé.
 """
@@ -22,7 +23,8 @@ pytestmark = pytest.mark.skipif(not (STATIQUE / "index.html").exists(),
                                 reason="interface non compilée (cd frontend && npx vite build)")
 
 MDP = "mot-de-passe-ecran"
-TAILLES = {"pc": {"width": 1366, "height": 900}, "iphone": {"width": 390, "height": 844}}
+TAILLES = {"pc": {"width": 1366, "height": 900}, "iphone": {"width": 390, "height": 844},
+           "petit": {"width": 360, "height": 740}}
 SAUVEGARDES = {
     "2026-11-15": {"le": "2026-11-15", "version": "0.6.0",
                    "reglages": {"message_accueil": "Bonjour depuis la sauvegarde", "afficher_mesures": False}},
@@ -77,10 +79,17 @@ def navigateur():
         b.close()
 
 
-def ouvrir(navigateur, adresse, taille, page_hash="reglages"):
+def ouvrir(navigateur, adresse, taille, page_hash="reglages", tolere=()):
+    """Ouvre un écran connecté. `erreurs` reçoit les plantages et (0.12.5) les erreurs et avertissements de la console ;
+    `tolere` : morceaux de texte d'une erreur de console attendue par le test (service en panne exprès)."""
     page = navigateur.new_page(viewport=TAILLES[taille])
     erreurs = []
-    page.on("pageerror", lambda e: erreurs.append(str(e)))
+    page.on("pageerror", lambda e: erreurs.append(f"exception : {e}"))
+
+    def console(m):
+        if m.type in ("error", "warning") and not any(t in m.text for t in tolere):
+            erreurs.append(f"console {m.type} : {m.text}")
+    page.on("console", console)
     page.goto(adresse + "/#/" + page_hash)
     page.fill("#mot-de-passe", MDP)
     page.click("button[type=submit]")
@@ -157,7 +166,7 @@ def test_restaurer_les_reglages(navigateur, adresse, taille):
 def test_restaurer_anneau_injoignable(navigateur, adresse, taille):
     ANNEAU["panne"] = True
     try:
-        page, erreurs = ouvrir(navigateur, adresse, taille)
+        page, erreurs = ouvrir(navigateur, adresse, taille, tolere=("status of 503",))   # panne voulue
         tuile = page.get_by_role("region", name="Restaurer les réglages")
         tuile.get_by_text("L'Anneau ne répond pas").wait_for()
         tuile.get_by_role("button", name="Réessayer").wait_for()
