@@ -254,3 +254,37 @@ def test_connexion_tuiles_a_partir_de_quatre(navigateur, adresse, taille):
         page.close()
     finally:
         retirer()
+
+
+# ---------------------------------------------------------------- 0.13.0 : Champ, Vide, Attente, échelle
+
+@pytest.mark.parametrize("taille", TAILLES)
+def test_composants_champ_vide_attente(navigateur, adresse, taille):
+    page, erreurs = ouvrir(navigateur, adresse, taille, "composants")
+    champ = page.get_by_label("Anniversaire")
+    champ.wait_for()
+    # l'erreur est sous le champ, reliée à lui, et part dès que la saisie est lisible
+    assert champ.get_attribute("aria-invalid") == "true"
+    erreur = page.get_by_text("Date illisible. Écris 15/03/1985, ou 15/03 sans année.")
+    erreur.wait_for()
+    assert erreur.get_attribute("id") in (champ.get_attribute("aria-describedby") or "").split()
+    champ.fill("15/03/1985")
+    erreur.wait_for(state="detached")
+    assert champ.get_attribute("aria-invalid") is None
+    assert "aide-" in (champ.get_attribute("aria-describedby") or "")               # l'aide reste reliée
+    # Vide : une action sur place
+    page.get_by_text("Personne n'est attendu pour l'instant.").wait_for()
+    page.get_by_role("button", name="Nouveau séjour").click()
+    page.get_by_text("1 séjour noté.").wait_for()
+    page.get_by_text("Rien à traiter.").wait_for()
+    # Attente : lue par le lecteur d'écran, blocs gris cachés
+    attente = page.get_by_role("status").filter(has_text="Lecture des tuiles…")
+    assert attente.get_attribute("aria-busy") == "true"
+    # échelle : le corps est à 15 px, le titre à 32 px, l'étiquette à 12 px
+    tailles = page.evaluate("""[getComputedStyle(document.body).fontSize,
+        getComputedStyle(document.querySelector('h1.titre')).fontSize,
+        getComputedStyle(document.querySelector('.etiquette')).fontSize]""")
+    assert tailles == ["15px", "32px", "12px"]
+    sans_debordement(page)
+    assert erreurs == []
+    page.close()

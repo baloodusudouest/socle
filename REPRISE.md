@@ -2,6 +2,8 @@
 
 Fichier à lire en premier dans une nouvelle session, et à mettre à jour à chaque fin de session, dans le même commit que le code.
 
+## État (12/12/2026) — 0.13.0 : composants `Champ` (erreur sous le champ), `Attente` (squelette), `Vide` (une action sur place) ; échelle nommée des tailles (`--text-*`) et espaces en 4 px ; `ErreurApi.champ` ; tableau des couleurs complet dans `format.md` ; leçon § 28. Pas recopié dans toutes les applis : carnet, Bastide et Registre l'ont reçu le même jour, les autres à leur prochaine réouverture. Jamais essayé sur la vraie installation.
+
 ## État (12/12/2026) — 0.12.5 : garde `PREFIXES_MACHINE` (adresse `/api`, `/ha`, `/externe` inconnue → 404 JSON, plus jamais la page d'accueil) ; test d'écran : console + 360 px. Recopié dans les 12 applis qui ne l'avaient pas (audit « 20 signes » du 12/12/2026). Jamais essayé sur la vraie installation.
 
 ## État (29/11/2026) — 0.12.4 : `FileEnvois.verifier_ranges`, `disparus`, `remettre` (documents supprimés dans Paperless vus et renvoyés sur demande, jamais seuls) ; recopié dans Gazette et Dîme. Jamais essayé sur la vraie installation.

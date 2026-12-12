@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 0.13.0 — 12 décembre 2026 (Champ, Attente, Vide ; échelle de tailles et d'espaces ; tableau des couleurs complet)
+- **Audit « 20 signes » du 12/12/2026**, chantiers 6 à 8.
+- **`lib/components/Champ.svelte`** (repris de Bastide 1.11, sans l'aide liée à `aides.yaml`) : libellé, aide, **erreur sous le champ** (`erreur`), `aria-invalid` et `aria-describedby` posés sur le contrôle.
+- **`lib/components/Attente.svelte`** : forme de l'écran pendant la lecture (`forme="tuiles"` ou `"liste"`, `nombre`), `role="status"`, blocs cachés aux lecteurs d'écran ; classe `.attente` dans `app.css` (immobile si l'appareil réduit les animations).
+- **`lib/components/Vide.svelte`** : une phrase, une précision facultative, **au plus une action sur place** ; `ton="calme"` pour « Rien à traiter ».
+- **`lib/api.js`** : `ErreurApi.champ`, repris de `{"detail", "champ"}` quand le serveur nomme le champ fautif.
+- **Échelle** dans `app.css` : `--text-mini` à `--text-affiche` (huit tailles nommées, classes `text-petit`…), corps, `.titre` et `.etiquette` dessus (l'étiquette passe de 0,72 à 0,75 rem) ; espaces en multiples de 4 px.
+- **Page Composants** : démonstration des trois composants ; test d'écran `test_composants_champ_vide_attente` (erreur reliée au champ, action du vide, attente lue, tailles calculées).
+- **`docs/format.md`** : lignes Échelle, Formulaires, Attente, Vide au § 1 ; tableau des couleurs complété (Dîme, Douze points, Bastide en bleu ardoise `#71add0`, Chambre noire, Projectionniste, Registre, Bac à sable en rose craie `#df92d8`) et règle pour choisir une couleur. **`docs/lecons.md` § 28.**
+- Appliqué le même jour : carnet (erreurs au champ, échelle), Bastide (erreurs au champ, couleur), Registre (état vide). **Jamais essayé sur la vraie installation.**
+
 ## 0.12.5 — 12 décembre 2026 (adresses de programme inconnues : 404 ; tests d'écran plus exigeants)
 - **Constaté à l'audit du 12/12/2026** (« 20 signes ») : la route d'interface `/{chemin:path}` attrapait aussi `/api/…`, `/ha/…` et `/externe/…`. Une adresse inconnue (ancienne version en cache, faute de frappe, appel de Home Assistant retiré) recevait `index.html` en 200 ; `api.js` rendait `null` et l'écran restait sur « Lecture… ».
 - **`app/main.py`** : `PREFIXES_MACHINE = ("api", "ha", "externe")` ; une telle adresse inconnue répond 404 en JSON « Adresse inconnue. » (401 sans session, comme avant). Toute autre adresse rend toujours la page. Motif repris de Registre.

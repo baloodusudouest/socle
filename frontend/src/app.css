@@ -44,6 +44,21 @@
 }
 
 
+/* Échelle commune (socle 0.13.0, audit du 12/12/2026) : on ne choisit plus une taille de texte au jugé.
+   Huit tailles nommées, utilisables en classe (text-petit, text-secondaire…) ou en CSS (var(--text-petit)).
+   Un écran en montre trois ou quatre au plus. Les champs gardent 16 px sur téléphone (Safari ne zoome pas).
+   Espaces : multiples de 4 px seulement — en classe (p-3, gap-4…) ou en CSS calc(var(--spacing) * n). */
+@theme {
+  --text-mini: 0.625rem;        /* 10 px : compteur dans une pastille */
+  --text-petit: 0.75rem;        /* 12 px : étiquettes, mentions */
+  --text-secondaire: 0.875rem;  /* 14 px : précisions, texte secondaire */
+  --text-courant: 0.9375rem;    /* 15 px : le texte du corps */
+  --text-intertitre: 1.125rem;  /* 18 px : titre de bloc */
+  --text-grand: 1.5rem;         /* 24 px : chiffre de tuile */
+  --text-titre: 2rem;           /* 32 px : titre d'écran (.titre) */
+  --text-affiche: 2.5rem;       /* 40 px : un seul grand nombre par écran */
+}
+
 @theme inline {
   --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
   --radius-sm: calc(var(--radius) * 0.6);
@@ -81,7 +96,7 @@
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    font-size: 15px;
+    font-size: var(--text-courant);
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     font-feature-settings: "cv11", "ss01";
@@ -102,7 +117,11 @@
 
 @layer components {
   /* Titre d'écran : grand, fin, serré. C'est la signature typographique du socle. */
-  .titre { font-size: 2rem; line-height: 1.1; font-weight: 300; letter-spacing: -0.035em; }
-  .etiquette { font-size: 0.72rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted-foreground); }
+  .titre { font-size: var(--text-titre); line-height: 1.1; font-weight: 300; letter-spacing: -0.035em; }
+  .etiquette { font-size: var(--text-petit); letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted-foreground); }
   .chiffre { font-weight: 300; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+  /* Attente (socle 0.13.0) : bloc gris qui respire pendant la lecture ; immobile si l'appareil réduit les animations */
+  .attente { display: block; background: var(--muted); animation: attente 1.4s ease-in-out infinite; }
 }
+
+@keyframes attente { 50% { opacity: 0.45; } }

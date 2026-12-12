@@ -16,6 +16,10 @@ Il remplace le « document du socle » annoncé dans `REPRISE.md`. Mis à jour l
 | **Habillage** | Fonds neutres chauds, filets fins, **toujours sombre** (depuis le 13/11/2026 : le thème clair est retiré, quel que soit le réglage de l'appareil, pour que toutes les applis se ressemblent ouvertes seules ou dans l'Anneau). Inter. Titres d'écran grands et fins |
 | **Couleur** | Une par appli. Elle porte l'action attendue (un seul bouton plein par bloc), l'onglet actif, les compteurs |
 | **Signature** | Chaque appli garde ce qui la distingue (l'anneau de progression de carnet, l'année en Bodoni de Millésime) |
+| **Échelle** (0.13.0) | Huit tailles nommées dans `app.css` (`--text-mini` 10 px, `--text-petit` 12, `--text-secondaire` 14, `--text-courant` 15, `--text-intertitre` 18, `--text-grand` 24, `--text-titre` 32, `--text-affiche` 40), en classe (`text-petit`) ou en CSS (`var(--text-petit)`) ; trois ou quatre par écran au plus. Espaces : multiples de 4 px (`p-3`, ou `calc(var(--spacing) * 3)` dans le CSS écrit à la main). Aucune taille au jugé (`0.82rem`, `0.35rem`) : audit du 12/12/2026 (carnet en avait 30) |
+| **Formulaires** (0.13.0) | Chaque champ dans `Champ` (`lib/components/Champ.svelte`) : libellé, aide, et **l'erreur sous le champ en cause** (prop `erreur`, `aria-invalid`). Une erreur du serveur qui porte sur un champ renvoie `{"detail": …, "champ": "nom_du_champ"}` ; `api.js` la remet dans `ErreurApi.champ` |
+| **Attente** (0.13.0) | `Attente` dessine la forme de l'écran (tuiles ou liste) pendant la lecture, au lieu d'une ligne « Lecture… » suivie d'un saut |
+| **Vide** (0.13.0) | `Vide` : une phrase qui dit pourquoi la liste est vide et **au plus une action sur place** (jamais « clique sur le bouton plus haut ») ; « Rien à traiter » est une bonne nouvelle, sans action (`ton="calme"`) |
 
 ### Couleurs attribuées
 
@@ -31,9 +35,18 @@ Il remplace le « document du socle » annoncé dans `REPRISE.md`. Mis à jour l
 | Scriptorium | parchemin | `#c4a07a` |
 | Comptoir | ambre | `#e0884a` |
 | Gazette | vert anis (signature : l'aperçu du journal, papier crème `#F7F3EA`) | `#b5c94f` |
-| socle (modèle) | bleu-vert | `--app` dans `app.css` |
+| Dîme | émeraude (les économies) | `oklch(0.74 0.12 168)` |
+| Douze points | rose de scène | `#e5559f` |
+| Bastide | bleu ardoise de Lauragais (bleu pastel `#7086e0` jusqu'au 12/12/2026 : à 5° de l'indigo de Tailwind) | `#71add0` |
+| Chambre noire | cyan révélateur (seule appli cyan depuis le 12/12/2026) | `#4fc1c9` |
+| Projectionniste | rouge velours | `#a11734` |
+| Registre | vert sauge | `#9dc3a7` |
+| Bac à sable | rose craie (cyan lagon `#5cc6d6` jusqu'au 12/12/2026 : trop près de Chambre noire) | `#df92d8` |
+| socle (modèle) | bleu-vert, à remplacer dès la copie : une appli ne garde jamais la couleur du modèle | `--app` dans `app.css` |
 
 L'or est réservé à l'Anneau, la porte qui montre toutes les autres (décision du 14/11/2026 : carnet, Sillage et l'Anneau avaient trois ors voisins).
+
+**Une appli nouvelle s'inscrit ici le jour où elle reçoit sa couleur** (audit du 12/12/2026 : sept applis manquaient au tableau, d'où deux doublons). Avant de choisir, comparer la teinte OKLCH avec celles du tableau (au moins 20° d'écart, ou une clarté nettement différente), et éviter l'ambre et l'orange, qui sont des états (retard, attention), et les couleurs par défaut de Tailwind (`blue-500`, `indigo-400`…).
 
 Neutres communs : fond `#151311`, surface `#1f1c19`, filet `#312c27`, texte `#f2ece2`, texte secondaire `#a89e91`. Un premier essai en neutres froids a été jugé trop froid. Les valeurs claires (`#faf7f2`, `#1e1a16`…) ne servent plus.
 
