@@ -341,14 +341,16 @@ clé    = PBKDF2-SHA256(mot de passe commun, sel "maison-session|", 200 000 tour
 - **Une tâche de fond oubliée dans un fichier de tests en fait échouer un autre.** Un test qui passait seul échouait en suite complète : les nouveaux tests démarraient l'appli avec la boucle Paperless active. Couper les tâches de fond dans toutes les fixtures, et chercher le coupable test par test.
 - **Un test d'écran qui compte des tuiles se met à jour avec le registre.** Une nouvelle fiche « Connexion » fait changer le nombre attendu ; lancer les tests d'écran avant de pousser, même quand seule l'API change.
 
-## 28. Audit des « 20 signes d'une appli faite à la va-vite » (12/12/2026)
+## 29. Audit des « 20 signes d'une appli faite à la va-vite » (12/12/2026)
 
 - **Une route attrape-tout avale aussi les adresses de programme.** `/{chemin:path}` rendait la page d'accueil à `/api/…` inconnue (200, HTML) : l'écran restait sur « Lecture… » sans erreur. Garde `PREFIXES_MACHINE` (0.12.5) et son test dans chaque appli.
 - **Une icône PNG oubliée trahit le modèle.** Registre avait son SVG mais les PNG du socle : l'iPhone prend le PNG. Refaire `icone-180.png` et `icone-512.png` depuis le SVG le jour où l'appli reçoit son icône (`rsvg-convert -w 180 -h 180 icone.svg -o icone-180.png`).
 - **« Gardé tel quel » coûte cher quand dix téléphones l'ouvrent ensemble.** Une image déposée par l'hôte et servie à chaque invité se réduit à l'arrivée (WebP, côté max), sauf si elle est déjà légère.
 - **Une tuile « prête pour plus tard » est un texte provisoire.** Un bloc sans usage dans la version livrée (« la restauration est prête pour les prochains ») se masque jusqu'au premier usage ; le code peut rester.
 - **Une taille au jugé en appelle dix autres.** Le CSS écrit à la main dérive (0,78 / 0,8 / 0,82 / 0,85 rem…) ; l'échelle nommée du socle 0.13.0 l'arrête. Arrondir les espaces à 4 px.
+- **Une version s'écrit dans `app/__init__.py` et `package.json` dans le même commit.** carnet 3.11.0 était resté à 3.10.1 dans le code : l'image publiée a été étiquetée 3.10.1.
 - **Une couleur s'inscrit au tableau le jour où on la choisit.** Sept applis manquaient au tableau de `format.md` : deux doublons (trois cyans, un bleu à 5° de l'indigo de Tailwind). Comparer la teinte OKLCH, éviter l'or (l'Anneau), l'ambre et l'orange (des états).
 - **Une erreur loin du champ ne se corrige pas.** Le serveur dit quel champ (`champ` dans la réponse), l'écran l'écrit dessous (`Champ`, `aria-invalid`).
 - **Un test d'écran qui n'écoute pas la console laisse passer les `fetch` refusés.** `ouvrir(..., tolere=…)` pour une panne voulue ; une troisième taille à 360 px.
+- **Une appli qui a ses propres portes de programme les ajoute à la garde.** `PREFIXES_MACHINE` couvre `/api`, `/ha`, `/externe` ; carnet y ajoute `/registre`, `/gazette`…, Sillage et Gazette doivent y ajouter `/registre`, Scriptorium `/calcul`.
 - **Construire l'interface avant de lancer les tests sur l'atelier.** Sans `app/static` compilé, les tests d'écran tombent en délai dépassé au lieu d'être sautés dans certaines applis : ce n'est pas une régression.

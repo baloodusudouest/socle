@@ -8,7 +8,7 @@
 - **`lib/api.js`** : `ErreurApi.champ`, repris de `{"detail", "champ"}` quand le serveur nomme le champ fautif.
 - **Échelle** dans `app.css` : `--text-mini` à `--text-affiche` (huit tailles nommées, classes `text-petit`…), corps, `.titre` et `.etiquette` dessus (l'étiquette passe de 0,72 à 0,75 rem) ; espaces en multiples de 4 px.
 - **Page Composants** : démonstration des trois composants ; test d'écran `test_composants_champ_vide_attente` (erreur reliée au champ, action du vide, attente lue, tailles calculées).
-- **`docs/format.md`** : lignes Échelle, Formulaires, Attente, Vide au § 1 ; tableau des couleurs complété (Dîme, Douze points, Bastide en bleu ardoise `#71add0`, Chambre noire, Projectionniste, Registre, Bac à sable en rose craie `#df92d8`) et règle pour choisir une couleur. **`docs/lecons.md` § 28.**
+- **`docs/format.md`** : lignes Échelle, Formulaires, Attente, Vide au § 1 ; tableau des couleurs complété (Dîme, Douze points, Bastide en bleu ardoise `#71add0`, Chambre noire, Projectionniste, Registre, Bac à sable en rose craie `#df92d8`) et règle pour choisir une couleur. **`docs/lecons.md` § 29** (le § 28 du coffre, « Lire des papiers et travailler à plusieurs sessions », n'est pas encore recopié ici).
 - Appliqué le même jour : carnet (erreurs au champ, échelle), Bastide (erreurs au champ, couleur), Registre (état vide). **Jamais essayé sur la vraie installation.**
 
 ## 0.12.5 — 12 décembre 2026 (adresses de programme inconnues : 404 ; tests d'écran plus exigeants)
