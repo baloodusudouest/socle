@@ -369,3 +369,5 @@ clé    = PBKDF2-SHA256(mot de passe commun, sel "maison-session|", 200 000 tour
 - **Le contrôle anti-fuite se lance avant le commit, et son résultat arrête la chaîne.** `… | tail -1 && git commit` ne s'arrête jamais (le code de retour est celui de `tail`) : un prénom de test contenant un nom réel est parti. Tester le compte (`grep -q '^0 ligne'`).
 - **Une version publiée relue une fois par heure peut être plus vieille que celle en service.** Plusieurs versions dans l'heure : ne jamais afficher de flèche vers une version plus ancienne (l'Anneau 0.22.8).
 
+- **Jamais de `git stash` entre `git add` et `git commit`.** `stash pop` rend les fichiers modifiés mais pas leur état « ajouté » : le commit n'a pris que les fichiers nouveaux, l'image a cassé en CI (carnet 3.20.0). Contrôler avec `git diff --cached --stat` juste avant de valider.
+- **Deux applis qui comparent la même chose finissent par se contredire.** carnet et Racines jugeaient tous deux les dates arbre ↔ contacts ; un désaccord réglé d'un côté revenait de l'autre. Un seul juge (Racines, décision du 13/12/2026).
