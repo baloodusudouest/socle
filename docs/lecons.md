@@ -354,3 +354,18 @@ clé    = PBKDF2-SHA256(mot de passe commun, sel "maison-session|", 200 000 tour
 - **Un test d'écran qui n'écoute pas la console laisse passer les `fetch` refusés.** `ouvrir(..., tolere=…)` pour une panne voulue ; une troisième taille à 360 px.
 - **Une appli qui a ses propres portes de programme les ajoute à la garde.** `PREFIXES_MACHINE` couvre `/api`, `/ha`, `/externe` ; carnet y ajoute `/registre`, `/gazette`…, Sillage et Gazette doivent y ajouter `/registre`, Scriptorium `/calcul`.
 - **Construire l'interface avant de lancer les tests sur l'atelier.** Sans `app/static` compilé, les tests d'écran tombent en délai dépassé au lieu d'être sautés dans certaines applis : ce n'est pas une régression.
+
+## 30. Écrire dans la base d'un autre logiciel (appris en construisant Racines sur Gramps Web, 12-13/12/2026)
+
+- **Un type s'envoie sous la forme que l'API accepte, pas sous celle qu'elle rend.** Gramps Web a accepté 281 personnes avec des types en objet sans « value » et a jeté leur texte sans erreur : arbre écrit mais introuvable. Le faux service des tests doit imiter cette perte, sinon il valide l'erreur (Racines 0.2.1).
+- **Relire après avoir écrit, toujours.** La bascule n'a été sauvée que parce que `ecrire` relisait et comparait ; une écriture « 201 Created » ne prouve rien.
+- **Un ETag n'est pas forcément l'empreinte de l'objet.** Derrière un cache de requêtes, l'ETag d'un GET peut être celui de la clé de cache : chaque `PUT` avec `If-Match` répond 412 à tort. Garder If-Match comme premier filet, l'abandonner dès qu'un 412 se montre faux, et contrôler par la transaction rendue (Racines 0.3.1–0.3.3).
+- **Une transaction rendue n'a pas la forme d'un GET.** Gramps rend l'état « old » sous sa forme brute (types en objets), un GET en texte : ne jamais comparer champ à champ deux formes différentes ; comparer un horodatage (`change`) que les deux formes portent pareil. Le faux service doit rendre les deux formes, sinon le test passe et la vraie installation échoue (20 tests sont tombés dès que le faux a imité la forme brute).
+- **Un geste = toutes ses écritures, annulées en un seul envoi.** Annuler transaction par transaction laisse un geste à moitié annulé au premier refus. Gramps l'offre (`POST /transactions/?undo=true`, sans `force`) : tout ou rien, refus si un objet a changé depuis.
+- **Une opération qui ne rend pas ce qu'elle a fait ne s'annule pas.** La fusion de Gramps Web rend `{}` : Racines fusionne lui-même, geste par geste, pour garder Annuler.
+- **Une question se pose avant la première écriture.** « Dans quelle famille ? », « Quel visage garder ? » : rien n'est écrit tant que la réponse manque ; sinon il faut défaire.
+- **Un lien vers un autre service peut être périmé.** Deux fiches à fusionner portaient deux visages Immich, dont un supprimé depuis : lire le service avant de refuser, garder celui qui existe encore.
+- **Une mention parle d'une personne ou d'un lien, jamais des deux.** « Sans parents écrits » sous un frère qui avait ses parents décrivait le lien de fratrie : écrire « sans parent commun écrit ».
+- **Le contrôle anti-fuite se lance avant le commit, et son résultat arrête la chaîne.** `… | tail -1 && git commit` ne s'arrête jamais (le code de retour est celui de `tail`) : un prénom de test contenant un nom réel est parti. Tester le compte (`grep -q '^0 ligne'`).
+- **Une version publiée relue une fois par heure peut être plus vieille que celle en service.** Plusieurs versions dans l'heure : ne jamais afficher de flèche vers une version plus ancienne (l'Anneau 0.22.8).
+

@@ -42,6 +42,7 @@ Il remplace le « document du socle » annoncé dans `REPRISE.md`. Mis à jour l
 | Projectionniste | rouge velours | `#a11734` |
 | Registre | vert sauge | `#9dc3a7` |
 | Bac à sable | rose craie (cyan lagon `#5cc6d6` jusqu'au 12/12/2026 : trop près de Chambre noire) | `#df92d8` |
+| Racines | châtaigne, terne (même famille de teinte que l'ambre de Comptoir, mais clarté et saturation bien plus basses) | `#a77a5f` |
 | socle (modèle) | bleu-vert, à remplacer dès la copie : une appli ne garde jamais la couleur du modèle | `--app` dans `app.css` |
 
 L'or est réservé à l'Anneau, la porte qui montre toutes les autres (décision du 14/11/2026 : carnet, Sillage et l'Anneau avaient trois ors voisins).
