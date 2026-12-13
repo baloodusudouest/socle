@@ -176,3 +176,12 @@ Choix du 20/11/2026 (dossier et conseil « fiches Connexion ») : le même écra
 - **Bac à sable** : `maison.Services(APPLI, simule=True)` : bandeau « Simulé » sur ses fiches.
 - **Guide** (0.11.0) : un service qu'on allume et répare soi-même (PC de calcul, IA du PC) porte `guide={reglages, allumer, pannes, une_fois, terminal, note}`, au format de la fiche « IA du PC » de Gazette. Rien de secret : le guide s'affiche aussi dans l'Anneau.
 
+
+## 10. « À traiter » lu par l'Anneau (13/12/2026, contrat 4, socle 0.12.0)
+
+Choix de Julien : une icône « À traiter » au centre de l'anneau ouvre un écran de l'Anneau qui reprend **chaque tuile** de chaque appli qui a quelque chose à traiter (groupées par appli, celles de l'Anneau en premier) ; un toucher ouvre l'appli **dans un nouvel onglet, sur cette tuile**.
+
+- **Serveur** : `A_TRAITER = maison.monter_a_traiter(app, calcul, session_ok, lien="#/a-traiter")`, appelé après la garde comme `monter_services`. `calcul()` rend `[{"id", "nom", "nombre"}]` : le **même** calcul que l'écran (pas un second), des nombres et des libellés génériques (« Doublons », jamais un nom de personne). Une tuile à 0 peut être rendue : l'Anneau ne la montre pas. Après un geste qui change l'« À traiter », `A_TRAITER.oublier()` (sinon l'Anneau voit l'ancien nombre jusqu'à une minute).
+- **Route** : `GET /api/maison/a-traiter` (session ou `ANNEAU_CLE`, jamais le jeton commun) → `{contrat: 1, lien, tuiles: [{id, nom, nombre, lien}], total, le}` ; calcul gardé 60 s, réponse au plus en 8 s (sinon l'ancien résultat, ou `erreur`).
+- **Écran** : chaque tuile porte `id="<id>"` (le même que dans le calcul) ; l'écran « À traiter » contient `<AllerALaTuile pret={donnees != null} />` (`$lib/services/AllerALaTuile.svelte`, commun et signé) : `#/a-traiter?tuile=<id>` défile jusqu'à la tuile et la met en avant. Le routeur de l'appli doit ignorer ce qui suit « ? » dans l'adresse.
+- `lien` : la route de l'écran « À traiter » de l'appli si ce n'est pas `#/a-traiter` (par exemple `#/traiter`).

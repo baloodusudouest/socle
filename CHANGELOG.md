@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.14.0 — 13 décembre 2026 (contrat 4 : « À traiter » lu par l'Anneau ; maison.py 0.12.0)
+- **`maison.monter_a_traiter(app, calcul, session_ok, lien)`** : `GET /api/maison/a-traiter` (session ou `ANNEAU_CLE`) rend les tuiles « À traiter » de l'appli (id, nom, nombre, lien `#/a-traiter?tuile=<id>`), calcul gardé 60 s, réponse en 8 s au plus ; `ATraiter.oublier()` après un geste ; `tuiles_a_traiter` relit et nettoie. `CONTRAT` reste 3 (fiches) ; `CONTRAT_A_TRAITER = 1`.
+- **`lib/services/AllerALaTuile.svelte`** (commun, signé, diffusé par `tools/diffuser_maison.py`) : ouvre l'écran sur la tuile `?tuile=<id>`.
+- `format.md` § 10. `tests/test_a_traiter.py`.
+
 ## 0.13.0 — 12 décembre 2026 (Champ, Attente, Vide ; échelle de tailles et d'espaces ; tableau des couleurs complet)
 - **Audit « 20 signes » du 12/12/2026**, chantiers 6 à 8.
 - **`lib/components/Champ.svelte`** (repris de Bastide 1.11, sans l'aide liée à `aides.yaml`) : libellé, aide, **erreur sous le champ** (`erreur`), `aria-invalid` et `aria-describedby` posés sur le contrôle.

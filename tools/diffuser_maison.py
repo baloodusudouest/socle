@@ -4,6 +4,7 @@ Fichiers communs :
   app/maison.py                                   empreinte en dernière ligne (« # empreinte: … »)
   frontend/src/lib/services/FicheService.svelte   0.10.0 : fiche d'un service (contrat 3)
   frontend/src/lib/services/Services.svelte       0.10.0 : écran « Connexion » commun
+  frontend/src/lib/services/AllerALaTuile.svelte  0.12.0 : ouvre « À traiter » sur la tuile « ?tuile=<id> » (contrat 4)
   (les deux .svelte portent « <!-- empreinte: … --> » en dernière ligne)
 
   python tools/diffuser_maison.py                         # signe seulement
@@ -22,7 +23,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 SOURCE = RACINE / "app" / "maison.py"
 MARQUE = "\n# empreinte: "
-INTERFACE = [RACINE / "frontend" / "src" / "lib" / "services" / n for n in ("FicheService.svelte", "Services.svelte")]
+INTERFACE = [RACINE / "frontend" / "src" / "lib" / "services" / n for n in ("FicheService.svelte", "Services.svelte", "AllerALaTuile.svelte")]
 MARQUE_INTERFACE = "\n<!-- empreinte: "
 PAPERLESS = RACINE / "app" / "paperless.py"                     # 0.12.0 : client Paperless commun (même marque que maison.py)
 FAUX_PAPERLESS = RACINE / "tests" / "faux_paperless.py"

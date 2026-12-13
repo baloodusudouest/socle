@@ -128,6 +128,10 @@ SERVICES.ajouter(
 )
 # Monté APRÈS la garde : le dernier middleware ajouté passe en premier (la garde ne voit pas ces deux routes).
 maison.monter_services(app, SERVICES, lambda r: "sessions" in ETAT and ETAT["sessions"].connecte(r.cookies))
+# 0.14.0 (contrat 4) : nombres « À traiter » lus par l'Anneau. Le socle n'a pas d'écran « À traiter » : aucune tuile.
+# Une appli passe ici le MÊME calcul que son écran : [{"id": "doublons", "nom": "Doublons", "nombre": 3}, …].
+A_TRAITER = maison.monter_a_traiter(app, lambda: [],
+                                    lambda r: "sessions" in ETAT and ETAT["sessions"].connecte(r.cookies))
 
 
 @app.exception_handler(LectureSeule)
