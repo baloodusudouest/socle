@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 0.16.0 — 19 décembre 2026 (client Paperless : premier lot du chantier « papiers dans Paperless seulement »)
+- **Constaté le 19/12/2026 sur la vraie installation** : le compte `dime` n'avait pas « Documents : Modifier » ; les compléments d'étiquettes échouaient et l'appli n'affichait que « 3 en erreur » (le message de Paperless était perdu). Revue d'Ultron et Conseil du même soir (dossier et conseil `papiers-dans-paperless-*.md` du projet Claude).
+- **`app/paperless.py` (signé, `VERSION` 0.16.0)** :
+  - `message_erreur` : tout le JSON d'erreur aplati (200 caractères), plus seulement `detail` ; `ErreurPaperless.message`.
+  - Envoi : délai de 120 s (`DELAI_ENVOI_S`) ; nom de fichier ASCII (`nom_ascii`) ; type réel (`type_mime`) au lieu de `application/pdf` figé.
+  - Empreinte MD5 de la source gardée sur l'élément (`md5`) ; avant l'envoi et dans toute recherche, `chercher_empreinte` (`checksum__iexact`) : un fichier déjà dans Paperless est relié, jamais renvoyé.
+  - Délai dépassé ou coupure pendant l'envoi : l'élément passe « parti » (issue inconnue) et n'est plus que recherché ; seule une connexion refusée ou un nom introuvable est réessayé.
+  - Refus définitif : un fichier qui n'est ni PDF ni image (`accepte_par_paperless`) n'est pas envoyé, et un 4xx de Paperless (hors 401, 403, 408, 429) passe « abandon » avec `refuse` et le message ; plus de boucle toutes les 10 min.
+  - « À vérifier » encore cherché (titre puis empreinte) une fois par heure (`RECHERCHE_A_VERIFIER_S`), jamais renvoyé.
+  - `empreinte_originale(n°)` (`/metadata/`), `droits()` et `droits_manquants(attendus)` (`/api/ui_settings/`).
+- `tests/faux_paperless.py` : refus des types non pris en charge (400 `{"document": […]}`), `checksum__iexact`, `/metadata/`, `/api/ui_settings/`, délai dépassé simulé. 7 tests nouveaux dans `tests/test_paperless.py`.
+- À recopier par `tools/diffuser_maison.py --paperless` dans Dîme (1.24.0), Bastide et Gazette. **Jamais essayé sur la vraie installation** (en particulier `checksum__iexact`, `/metadata/` et `/api/ui_settings/` avec les comptes `dime` et `bastide`).
+
 ## 0.15.0 — 19 décembre 2026 (listes repliables)
 - **Demande de Julien du 19/12/2026** : « à chaque fois qu'il y a une liste, la mettre dans un menu qu'on peut réduire pour éviter d'avoir trop à scroller » (constat : Dîme › Documents › « Depuis Paperless », 46 lignes). Choix : repliée au-delà de 5 éléments, aucune mémoire de l'état, toutes les applis maison.
 - **`lib/components/Repliable.svelte`** : `<details>`/`<summary>` ; en-tête de 44 px au moins (titre, `sousTitre`, nombre, flèche) ; `seuil` (5), `ouvert` (forcer) ; `actions` (boutons d'en-tête qui ne replient pas). État de départ calculé une fois, pas de `localStorage`.

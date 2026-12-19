@@ -334,3 +334,84 @@ def test_file_borne_le_titre_envoye(faux, tmp_path):
     d = faux.documents[f.element("p1")["document_id"]]
     assert d["title"] == e["titre"]                                            # Paperless reçoit le titre borné
     assert f.ajouter(cle="p1", source="s1", titre=long)["etat"] == "range"     # même clé : rien de nouveau
+
+
+# ---------------------------------------------------------------- socle 0.16.0 (revue d'Ultron du 19/12/2026)
+
+def test_message_erreur_aplatit_tout_le_json():
+    assert paperless.message_erreur(b'{"document": ["Type de fichier non pris en charge."]}') == \
+        "document : Type de fichier non pris en charge."
+    assert paperless.message_erreur(b'{"detail": "Interdit."}') == "Interdit."
+    assert paperless.message_erreur(b'{"tags": {"0": ["Invalid pk \\"32\\" - object does not exist."]}}').startswith("0 : Invalid pk")
+    assert paperless.message_erreur(b"pas du json") == "pas du json"
+
+
+def test_nom_ascii_et_type_reel():
+    assert paperless.nom_ascii('Facture "plomberie"\nété 2026.PDF') == "Facture-plomberie-ete-2026.pdf"
+    assert paperless.nom_ascii("") == "document.pdf"
+    assert paperless.type_mime(b"%PDF-1.7") == "application/pdf"
+    assert paperless.type_mime(b"\x89PNG\r\n\x1a\n") == "image/png"
+    assert paperless.type_mime(b"PK\x03\x04 zip") == "application/octet-stream"
+    assert not paperless.accepte_par_paperless(b"PK\x03\x04 un docx")
+
+
+def test_fichier_refuse_par_paperless_abandonne_sans_boucle(faux, tmp_path):
+    c = client(faux)
+    f = file_(tmp_path, c, sources={"z": b"PK\x03\x04 un zip"})
+    f.ajouter(cle="z", source="z", titre="Dossier — Bien — 01/01/2027", nom_fichier="dossier.zip")
+    f.tour()
+    e = f.element("z")
+    assert e["etat"] == "abandon" and e["refuse"] and "PDF" in e["erreur"]
+    assert faux.envois == 0
+    f.tour()
+    assert faux.envois == 0                                         # jamais réessayé
+
+
+def test_delai_depasse_apres_envoi_ne_renvoie_pas(faux, tmp_path):
+    c = client(faux)
+    h = Horloge()
+    f = file_(tmp_path, c, h=h)
+    f.ajouter(cle="a", source="s1", titre="Gazette — A — 01/01/2027")
+    faux.delai_depasse = True
+    f.tour()
+    e = f.element("a")
+    assert e["etat"] == "parti" and "inconnue" in e["erreur"] and faux.envois == 1
+    h.t += 61
+    f.tour()                                                        # cherché, retrouvé, jamais renvoyé
+    assert f.element("a")["etat"] == "range" and faux.envois == 1
+
+
+def test_meme_fichier_deja_dans_paperless_relie_par_empreinte(faux, tmp_path):
+    deja = faux.ajouter_document("Un autre titre", proprietaire=3, octets=b"%PDF-1.4 numero 1")
+    c = client(faux)
+    f = file_(tmp_path, c)
+    f.ajouter(cle="a", source="s1", titre="Gazette — A — 01/01/2027")
+    f.tour()
+    e = f.element("a")
+    assert e["etat"] == "range" and e["document_id"] == deja and faux.envois == 0
+    assert e["md5"] == paperless.md5(b"%PDF-1.4 numero 1")
+    assert c.empreinte_originale(deja) == e["md5"]
+
+
+def test_a_verifier_cherche_encore_chaque_heure(faux, tmp_path):
+    c = client(faux)
+    h = Horloge()
+    f = file_(tmp_path, c, h=h)
+    f.ajouter(cle="a", source="s1", titre="Gazette — A — 01/01/2027")
+    f._modifier("a", etat="a_verifier", md5=paperless.md5(b"%PDF-1.4 numero 1"), prochain_essai=0)
+    f.tour()
+    assert f.element("a")["etat"] == "a_verifier"                   # pas encore là, rien renvoyé
+    faux.ajouter_document("Titre changé par un workflow", proprietaire=3, octets=b"%PDF-1.4 numero 1")
+    h.t += 1800
+    f.tour()
+    assert f.element("a")["etat"] == "a_verifier"                   # moins d'une heure : pas encore recherché
+    h.t += 1801
+    f.tour()
+    assert f.element("a")["etat"] == "range" and faux.envois == 0
+
+
+def test_droits_manquants(faux):
+    faux.droits_comptes[4] = ["view_document", "add_document", "view_tag"]
+    c = client(faux, jeton="jeton-dime")
+    assert c.droits_manquants(["view_document", "change_document", "view_tag"]) == ["change_document"]
+    assert client(faux).droits_manquants(["change_document"]) == []

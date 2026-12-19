@@ -2,6 +2,8 @@
 
 Fichier à lire en premier dans une nouvelle session, et à mettre à jour à chaque fin de session, dans le même commit que le code.
 
+## État (19/12/2026) — 0.16.0 : client Paperless (premier lot du chantier « papiers dans Paperless seulement ») : message d'erreur complet, délai d'envoi 120 s, empreinte MD5 (jamais de doublon, rangé par empreinte), issue inconnue → recherche seulement, refus définitif sans boucle, « à vérifier » recherché chaque heure, `droits_manquants`, `empreinte_originale`. Pas encore recopié dans les applis. Jamais essayé sur la vraie installation.
+
 ## État (19/12/2026) — 0.15.0 : composant `Repliable` (toute liste repliable, repliée au-delà de 5 éléments, sans mémoire) ; `format.md` § 1 « Listes » ; à recopier dans chaque appli (audit des listes lancé le même jour). Jamais essayé sur la vraie installation.
 
 ## État (19/12/2026) — 0.14.1 : `paperless.borner_titre` (titres ≤ 100 octets) appliqué par `FileEnvois.ajouter` ; recopié dans Dîme 1.14.2 seulement (Gazette borne déjà ses titres). Jamais essayé sur la vraie installation.
