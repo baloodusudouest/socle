@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.14.1 — 19 décembre 2026 (client Paperless : titres bornés pour toutes les applis)
+- **Constaté le 29/11/2026** (panne de l'export de la nuit, `Errno 36 File name too long`) et resté ouvert dans le coffre : seule Gazette bornait ses titres (0.31.7). Dîme pouvait envoyer un titre trop long (catégorie d'une pièce jusqu'à 100 caractères, libellés du catalogue jusqu'à 101 octets).
+- **`app/paperless.py` (signé)** : `borner_titre(titre, max_octets=TITRE_MAX_OCTETS)` (100 octets UTF-8, repris de Gazette) garde la fin après le dernier « — » (ce qui rend le titre unique) et raccourcit le début avec « … » ; sans « — » utilisable, coupe la fin ; jamais un caractère coupé en deux ; un titre court est rendu tel quel. **`FileEnvois.ajouter` borne tout titre** avant le contrôle d'unicité : toute appli reliée en profite sans changement. `VERSION` du fichier : 0.14.1.
+- Tests : `test_borner_titre_court_inchange`, `test_borner_titre_garde_le_suffixe_unique`, `test_borner_titre_sans_tiret_et_accents`, `test_file_borne_le_titre_envoye`.
+- Recopié le même jour dans Dîme 1.14.2 (`app/paperless.py`, `tests/faux_paperless.py`). Gazette garde son propre bornage (même règle ; la recopie se fera à sa prochaine version). **Jamais essayé sur la vraie installation.**
+
 ## 0.14.0 — 13 décembre 2026 (contrat 4 : « À traiter » lu par l'Anneau ; maison.py 0.12.0)
 - **`maison.monter_a_traiter(app, calcul, session_ok, lien)`** : `GET /api/maison/a-traiter` (session ou `ANNEAU_CLE`) rend les tuiles « À traiter » de l'appli (id, nom, nombre, lien `#/a-traiter?tuile=<id>`), calcul gardé 60 s, réponse en 8 s au plus ; `ATraiter.oublier()` après un geste ; `tuiles_a_traiter` relit et nettoie. `CONTRAT` reste 3 (fiches) ; `CONTRAT_A_TRAITER = 1`.
 - **`lib/services/AllerALaTuile.svelte`** (commun, signé, diffusé par `tools/diffuser_maison.py`) : ouvre l'écran sur la tuile `?tuile=<id>`.

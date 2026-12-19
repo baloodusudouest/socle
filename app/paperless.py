@@ -34,9 +34,11 @@ from pathlib import Path
 
 log = logging.getLogger("maison.paperless")
 
-VERSION = "0.12.4"            # version du socle d'où vient ce fichier
+VERSION = "0.14.1"            # version du socle d'où vient ce fichier
 VERSION_API = 10              # relevée par la sonde du 21/11/2026 (Paperless-ngx 3.5.1)
 DELAI_S = 10.0                # délai d'une requête
+TITRE_MAX_OCTETS = 100        # socle 0.14.1 : le titre devient le nom des fichiers ; dans le dossier chiffré du NAS un nom
+                              # tient en ~143 octets et la vignette de l'export ajoute « AAAA-MM-JJ » et « -thumbnail.webp »
 ATTENTE_RETROUVER_S = 120     # après un envoi : recherche du titre toutes les 10 s, 2 min au plus dans le même tour
 INTERVALLE_RETROUVER_S = 10
 REESSAI_S = 600               # un échec réseau : nouvel essai au plus tôt 10 min après
@@ -44,6 +46,31 @@ INTROUVABLE_APRES_S = 1800    # envoi parti mais titre toujours introuvable apr�
 SIGNALER_APRES_S = 86400      # en attente depuis plus de 24 h : signalé dans la fiche « Connexion »
 ETATS = ("attente", "parti", "range", "a_verifier", "abandon")
 
+
+
+def borner_titre(titre: str, max_octets: int = TITRE_MAX_OCTETS) -> str:
+    """socle 0.14.1 (repris de Gazette 0.31.7) : titre d'au plus `max_octets` octets UTF-8.
+
+    Un titre trop long bloque l'export de la nuit (« File name too long », panne du 29/11/2026) et peut bloquer le
+    rangement de l'original. On garde la fin après le dernier « — » (c'est elle qui rend le titre unique : « Dîme ab12cd »,
+    date du numéro…) et on raccourcit le début, marqué par « … ». Sans « — » utilisable, on coupe la fin. Un titre déjà
+    court est rendu tel quel (appliquer deux fois ne change rien). Jamais de caractère coupé en deux."""
+    titre = titre or ""
+    if len(titre.encode("utf-8")) <= max_octets:
+        return titre
+    titre = " ".join(titre.split())
+
+    def couper(texte: str, octets: int) -> str:
+        return texte.encode("utf-8")[:max(octets, 0)].decode("utf-8", "ignore").rstrip(" —-·,;:")
+
+    sep = " — "
+    if sep in titre:
+        tete, queue = titre.rsplit(sep, 1)
+        suffixe = sep + queue
+        place = max_octets - len(suffixe.encode("utf-8")) - len("…".encode("utf-8"))
+        if tete and place >= 12:
+            return couper(tete, place) + "…" + suffixe
+    return couper(titre, max_octets - len("…".encode("utf-8"))) + "…"
 
 class ErreurPaperless(Exception):
     """Réponse inattendue de Paperless (code HTTP et court message, jamais de jeton)."""
@@ -306,7 +333,9 @@ class FileEnvois:
     # ---------------------------------------------------------------- écriture
     def ajouter(self, *, cle: str, source: str, titre: str, type_nom: str | None = None, etiquettes=None,
                 date: str | None = None, nom_fichier: str | None = None) -> dict:
-        """Met un envoi en file. Une clé déjà connue n'est jamais remise (même rangée) : rend l'élément existant."""
+        """Met un envoi en file. Une clé déjà connue n'est jamais remise (même rangée) : rend l'élément existant.
+        socle 0.14.1 : le titre est borné à TITRE_MAX_OCTETS (voir borner_titre)."""
+        titre = borner_titre(titre)
         with self._verrou:
             liste = self._lire()
             for e in liste:
@@ -480,4 +509,4 @@ def declarer_service(services, client: Paperless, file: FileEnvois | None, *, li
                      reglage=reglage,
                      derniere_ecriture=(lambda: file.resume()["dernier_range"]) if file is not None else None)
     return services
-# empreinte: 72c76b34e0b26de9
+# empreinte: 95012e3e89570c95

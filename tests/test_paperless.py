@@ -300,3 +300,37 @@ def test_verification_en_panne_ne_marque_rien(faux, tmp_path):
     c.transport = panne
     assert f.verifier_ranges() == {"verifies": 0, "disparus": 0, "erreurs": 1}
     assert not f.disparus()
+
+
+# ---------------------------------------------------------------- socle 0.14.1 : titres bornés
+def test_borner_titre_court_inchange():
+    t = "Gazette — Prénom NOM — 12/12/2026"
+    assert paperless.borner_titre(t) == t
+    assert paperless.borner_titre("  deux  espaces  ") == "  deux  espaces  "    # court : jamais retouché
+
+
+def test_borner_titre_garde_le_suffixe_unique():
+    t = "Facture " + "ouvrant droit à un crédit d'impôt " * 6 + "2026 — Dîme ab12cd"
+    b = paperless.borner_titre(t)
+    assert len(b.encode("utf-8")) <= paperless.TITRE_MAX_OCTETS
+    assert b.endswith("… — Dîme ab12cd") and b.startswith("Facture ouvrant")
+    assert paperless.borner_titre(b) == b                                      # deux fois : rien ne change
+
+
+def test_borner_titre_sans_tiret_et_accents():
+    b = paperless.borner_titre("é" * 200)
+    assert len(b.encode("utf-8")) <= paperless.TITRE_MAX_OCTETS and b.endswith("…")
+    b.encode("utf-8").decode("utf-8")                                          # aucun caractère coupé
+    b2 = paperless.borner_titre("x — " + "y" * 300)                           # suffixe trop long pour être gardé
+    assert len(b2.encode("utf-8")) <= paperless.TITRE_MAX_OCTETS
+
+
+def test_file_borne_le_titre_envoye(faux, tmp_path):
+    long = "Honoraires de l'agence (gestion, relocation, état des lieux, " * 3 + "2026 — Dîme ab12cd"
+    f = file_(tmp_path, client(faux))
+    e = f.ajouter(cle="p1", source="s1", titre=long)
+    assert len(e["titre"].encode("utf-8")) <= paperless.TITRE_MAX_OCTETS and e["titre"].endswith("— Dîme ab12cd")
+    assert f.tour() == {"ranges": 1, "erreurs": 0}
+    d = faux.documents[f.element("p1")["document_id"]]
+    assert d["title"] == e["titre"]                                            # Paperless reçoit le titre borné
+    assert f.ajouter(cle="p1", source="s1", titre=long)["etat"] == "range"     # même clé : rien de nouveau
