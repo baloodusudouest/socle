@@ -288,3 +288,27 @@ def test_composants_champ_vide_attente(navigateur, adresse, taille):
     sans_debordement(page)
     assert erreurs == []
     page.close()
+
+
+# ---------------------------------------------------------------- 0.15.0 : Repliable
+
+@pytest.mark.parametrize("taille", TAILLES)
+def test_composants_repliable(navigateur, adresse, taille):
+    page, erreurs = ouvrir(navigateur, adresse, taille, "composants")
+    longue = page.locator("details[data-repliable]").filter(has_text="Papiers vus")
+    courte = page.locator("details[data-repliable]").filter(has_text="Courte liste")
+    longue.wait_for()
+    # plus de 5 éléments : replié au départ ; 5 ou moins : ouvert
+    assert longue.get_attribute("open") is None
+    assert courte.get_attribute("open") is not None
+    assert not page.get_by_text("Papier n° 12").is_visible()
+    # le bouton d'en-tête agit sans déplier
+    longue.get_by_role("button", name="Chercher").click()
+    assert longue.get_attribute("open") is None
+    # l'en-tête déplie
+    longue.locator("summary").click()
+    page.get_by_text("Papier n° 12").wait_for()
+    assert longue.get_attribute("open") is not None
+    sans_debordement(page)
+    assert erreurs == []
+    page.close()

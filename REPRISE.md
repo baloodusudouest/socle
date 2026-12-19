@@ -2,6 +2,8 @@
 
 Fichier à lire en premier dans une nouvelle session, et à mettre à jour à chaque fin de session, dans le même commit que le code.
 
+## État (19/12/2026) — 0.15.0 : composant `Repliable` (toute liste repliable, repliée au-delà de 5 éléments, sans mémoire) ; `format.md` § 1 « Listes » ; à recopier dans chaque appli (audit des listes lancé le même jour). Jamais essayé sur la vraie installation.
+
 ## État (19/12/2026) — 0.14.1 : `paperless.borner_titre` (titres ≤ 100 octets) appliqué par `FileEnvois.ajouter` ; recopié dans Dîme 1.14.2 seulement (Gazette borne déjà ses titres). Jamais essayé sur la vraie installation.
 
 ## État (13/12/2026) — 0.14.0 : contrat 4, « À traiter » lu par l'Anneau (`maison.monter_a_traiter`, `ATraiter`, `AllerALaTuile.svelte`, `format.md` § 10) ; maison.py 0.12.0 diffusé dans les applis qui ont un « À traiter » le même jour. Jamais essayé sur la vraie installation.

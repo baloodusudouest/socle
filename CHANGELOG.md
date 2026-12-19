@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.15.0 — 19 décembre 2026 (listes repliables)
+- **Demande de Julien du 19/12/2026** : « à chaque fois qu'il y a une liste, la mettre dans un menu qu'on peut réduire pour éviter d'avoir trop à scroller » (constat : Dîme › Documents › « Depuis Paperless », 46 lignes). Choix : repliée au-delà de 5 éléments, aucune mémoire de l'état, toutes les applis maison.
+- **`lib/components/Repliable.svelte`** : `<details>`/`<summary>` ; en-tête de 44 px au moins (titre, `sousTitre`, nombre, flèche) ; `seuil` (5), `ouvert` (forcer) ; `actions` (boutons d'en-tête qui ne replient pas). État de départ calculé une fois, pas de `localStorage`.
+- Démonstration dans Composants ; `format.md` § 1, ligne « Listes ». Test d'écran `test_composants_repliable` (PC et iPhone).
+- À recopier dans chaque appli à l'audit des listes du même jour. **Jamais essayé sur la vraie installation.**
+
 ## 0.14.1 — 19 décembre 2026 (client Paperless : titres bornés pour toutes les applis)
 - **Constaté le 29/11/2026** (panne de l'export de la nuit, `Errno 36 File name too long`) et resté ouvert dans le coffre : seule Gazette bornait ses titres (0.31.7). Dîme pouvait envoyer un titre trop long (catégorie d'une pièce jusqu'à 100 caractères, libellés du catalogue jusqu'à 101 octets).
 - **`app/paperless.py` (signé)** : `borner_titre(titre, max_octets=TITRE_MAX_OCTETS)` (100 octets UTF-8, repris de Gazette) garde la fin après le dernier « — » (ce qui rend le titre unique) et raccourcit le début avec « … » ; sans « — » utilisable, coupe la fin ; jamais un caractère coupé en deux ; un titre court est rendu tel quel. **`FileEnvois.ajouter` borne tout titre** avant le contrôle d'unicité : toute appli reliée en profite sans changement. `VERSION` du fichier : 0.14.1.

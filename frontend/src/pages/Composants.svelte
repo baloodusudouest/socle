@@ -8,8 +8,12 @@
   import Champ from '$lib/components/Champ.svelte'
   import Attente from '$lib/components/Attente.svelte'
   import Vide from '$lib/components/Vide.svelte'
+  import Repliable from '$lib/components/Repliable.svelte'
 
   let avancement = $state(40)
+  // 0.15.0 : Repliable (toute liste dans un bloc qu'on replie ; replié au-delà de 5 éléments).
+  const longue = Array.from({ length: 12 }, (_, i) => `Papier n° ${i + 1}`)
+  const courte = ['Avis 2025', 'Déclaration 2025']
   // 0.13.0 : démonstration de Champ (erreur sous le champ), Attente (forme de l'écran) et Vide (une action sur place)
   let date = $state('15 mrs 1985')
   const erreurDate = $derived(/^\d{1,2}\/\d{1,2}(\/\d{4})?$/.test(date.trim()) || !date.trim()
@@ -75,6 +79,16 @@
   <Tuile etiquette="Attente" class="md:col-span-2">
     <Attente nombre={3} libelle="Lecture des tuiles…" />
     <Attente forme="liste" nombre={3} libelle="Lecture de la liste…" />
+  </Tuile>
+
+  <Tuile etiquette="Repliable" class="md:col-span-2">
+    <Repliable titre="Papiers vus" nombre={longue.length} sousTitre="Replié au départ : plus de 5 éléments">
+      {#snippet actions()}<Button size="sm" variant="outline" onclick={() => {}}>Chercher</Button>{/snippet}
+      <ul class="divide-y">{#each longue as l}<li class="px-2 py-2 text-sm">{l}</li>{/each}</ul>
+    </Repliable>
+    <Repliable titre="Courte liste" nombre={courte.length}>
+      <ul class="divide-y">{#each courte as l}<li class="px-2 py-2 text-sm">{l}</li>{/each}</ul>
+    </Repliable>
   </Tuile>
 
   <Tuile etiquette="Texte">
