@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.16.1 — 20 décembre 2026 (Repliable : retours de l'audit des listes)
+- `Repliable.svelte` : état de départ lu par `untrack` (plus les 4 avertissements `state_referenced_locally` vus dans toutes les applis) ; `w-full max-w-full` : un titre long ne fait plus déborder une page en grille sur iPhone (constaté dans Comptoir, contourné là par `min-w-0`).
+- À recopier dans les applis à leur prochaine version (même rendu). **Jamais essayé sur la vraie installation.**
+
 ## 0.16.0 — 19 décembre 2026 (client Paperless : premier lot du chantier « papiers dans Paperless seulement »)
 - **Constaté le 19/12/2026 sur la vraie installation** : le compte `dime` n'avait pas « Documents : Modifier » ; les compléments d'étiquettes échouaient et l'appli n'affichait que « 3 en erreur » (le message de Paperless était perdu). Revue d'Ultron et Conseil du même soir (dossier et conseil `papiers-dans-paperless-*.md` du projet Claude).
 - **`app/paperless.py` (signé, `VERSION` 0.16.0)** :

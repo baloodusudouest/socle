@@ -8,6 +8,7 @@
   // - `ouvert` peut être forcé par l'appelant (ex. une liste « en erreur » toujours ouverte).
   // - `actions` : petits boutons à droite de l'en-tête (ex. « Chercher maintenant ») ; ils ne replient pas le bloc.
   // Basé sur <details>/<summary> : clavier, lecteur d'écran et iPhone sans code en plus.
+  import { untrack } from 'svelte'
   import ChevronDown from '@lucide/svelte/icons/chevron-down'
   import { cn } from '$lib/utils.js'
 
@@ -23,13 +24,14 @@
   } = $props()
 
   // État de départ calculé une seule fois : un nombre qui change ensuite ne referme pas une liste ouverte à la main.
-  const depart = ouvert ?? (nombre === null ? true : nombre <= seuil)
+  // untrack : lu une seule fois, voulu (socle 0.16.1 : plus d'avertissement state_referenced_locally).
+  const depart = untrack(() => ouvert ?? (nombre === null ? true : nombre <= seuil))
   let ouvre = $state(depart)
 </script>
 
 <details
   bind:open={ouvre}
-  class={cn('group min-w-0 rounded-2xl border bg-card', classe)}
+  class={cn('group w-full max-w-full min-w-0 rounded-2xl border bg-card', classe)}
   data-repliable
 >
   <summary
