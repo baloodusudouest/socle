@@ -4,7 +4,7 @@ présent dans chaque appli) ; FastAPI n'est importé qu'au moment de monter les 
 
 Ce que le journal garde : une ligne par chose faite, en phrase du quotidien (« Message d'accueil modifié »), jamais
 un nom technique ; le texte technique va dans `detail` (replié à l'écran). Chaque ligne dit d'où elle vient :
-  « ecran »        un geste de Julien dans l'appli ;
+  « ecran »        un geste fait à l'écran de l'appli ;
   « automatique »  une tâche de fond (la nuit, toutes les heures) ;
   « externe »      une autre appli, Home Assistant, l'Anneau.
 Jamais de secret ni de valeur personnelle dans `avant` / `apres` : ils ne servent qu'à défaire.
@@ -49,7 +49,7 @@ from . import maison
 
 MAX_ID = 2**62                # au-delà : aucune ligne (SQLite refuse les entiers plus grands)
 MAX_PAGE = 100_000
-VERSION_SOCLE = "0.17.3"      # version du socle d'où vient ce fichier ; écrite par tools/diffuser_maison.py
+VERSION_SOCLE = "0.17.4"      # version du socle d'où vient ce fichier ; écrite par tools/diffuser_maison.py
 ORIGINES = ("ecran", "automatique", "externe")
 PAR_PAGE = 50
 JOURS_CONSERVES = 400         # une ligne plus vieille est purgée chaque nuit
@@ -481,4 +481,4 @@ def monter(app, session_ok, exiger_ecriture, journal: Journal | None = None) -> 
         return agir(request, lambda j: {"ok": True, **j.annuler(id)})
 
     app.include_router(routeur)
-# empreinte: a1864ab72c7df115
+# empreinte: 50debe32a5cd89d6

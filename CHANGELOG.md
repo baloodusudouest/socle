@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.17.4 — 21 décembre 2026 (fichiers communs sans prénom)
+- `app/journal.py` et `Repliable.svelte` : plus de prénom dans les commentaires (ils sont recopiés dans des dépôts publics). Aucun changement de comportement.
+
 ## 0.17.3 — 20 décembre 2026 (un lien n'a pas de pourtour)
 - `Button variant="link"` : `border-transparent`. Le pourtour couleur de l'appli de tous les boutons (§ 12) entourait aussi les liens, au ras du texte qui en débordait (« Toutes les soirées » de Douze points, vu par Julien le 20/12/2026). Un lien reste un lien ; un retour bien visible prend un bouton à contour (`variant="outline"`, hauteur commune) avec une flèche.
 - Jamais essayé sur la vraie installation.
