@@ -43,7 +43,7 @@ Il remplace le « document du socle » annoncé dans `REPRISE.md`. Mis à jour l
 | Transhumance (retirée le 17/12/2026, dans Chambre noire) | vert de pré | `#8fae6b` |
 | l'Anneau | or pâle — seule appli en or | `#e2c98a` |
 | Scriptorium | parchemin | `#c4a07a` |
-| Comptoir | prune (ambre `#e0884a` jusqu'au 20/12/2026 : l'orange est réservé) | `#924b84` |
+| Comptoir | prune (ambre `#e0884a` jusqu'au 20/12/2026 : l'orange est réservé) | `#974e89` (`#924b84` décidé le 20/12/2026, éclairci le même jour : 2,9:1 sur la carte, sous les 3:1 des pourtours) |
 | Gazette | vert anis (signature : l'aperçu de la publication, papier crème `#F7F3EA`) | `#b5c94f` |
 | Dîme | émeraude (les économies) | `oklch(0.74 0.12 168)` |
 | Douze points | rose de scène | `#e5559f` |
