@@ -157,3 +157,25 @@ def test_la_vraie_copie_du_soir_prend_le_relais(tmp_path, monkeypatch):
 
     asyncio.run(maison.planifier_copie("carnet", [base], tmp_path / "copies", dormir=dormir, tours=1))
     assert etat_tache(reg)["etat"] == "ok" and maison.copie_base_etat()["ok"] is True
+
+
+def test_copie_de_nuit_emporte_le_journal_commun_s_il_existe(tmp_path, monkeypatch):
+    """0.17.2 (Ultron sur Registre) : journal.db, à côté de la base de l'appli, part dans la copie de nuit ;
+    une appli sans Journal n'a pas ce fichier et sa copie marche comme avant."""
+    import asyncio
+    import sqlite3
+    for nom in ("a.db", "journal.db"):
+        with sqlite3.connect(tmp_path / nom) as c:
+            c.execute("CREATE TABLE t (x)")
+    monkeypatch.setattr(maison, "TACHES", maison.Taches())
+    monkeypatch.setattr(maison, "prochaine_copie", lambda heure: datetime.now(timezone.utc))
+
+    async def dormir(s):
+        raise AssertionError("ne doit pas attendre")
+
+    asyncio.run(maison.planifier_copie("carnet", [tmp_path / "a.db"], tmp_path / "copies", dormir=dormir, tours=1))
+    noms = sorted(p.name for p in (tmp_path / "copies").iterdir())
+    assert any(n.startswith("journal") for n in noms) and any(n.startswith("a") for n in noms), noms
+    (tmp_path / "journal.db").unlink()
+    asyncio.run(maison.planifier_copie("carnet", [tmp_path / "a.db"], tmp_path / "copies2", dormir=dormir, tours=1))
+    assert maison.copie_base_etat()["ok"] is True

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Contrôle des boutons (socle 0.17.0, format.md § 12) : un seul composant de bouton dans toute l'interface.
 
-Échoue (code 1) si une balise `<button` apparaît dans `frontend/src` hors de `lib/components/ui/` (le composant
-Button du socle) et des composants communs listés ci-dessous. Une page ou un composant d'écran n'écrit jamais son propre
+Échoue (code 1) si une balise `<button` apparaît dans `frontend/src` hors de `lib/components/ui/button/` (le composant
+Button du socle), des exceptions déclarées avec leur raison dans `tools/boutons_nus_permis.txt` et des composants communs listés ci-dessous. Une page ou un composant d'écran n'écrit jamais son propre
 bouton : il emploie `Button`, `BoutonMaintenu`, `BoutonLong`, `IconesLigne` ou `Interrupteur`.
 Contrôle aussi, hors fichiers signés, qu'aucune taille de texte n'est choisie au jugé (`text-[0.95rem]`, `text-sm`…) :
 l'échelle commune (`text-petit`, `text-secondaire`, `text-courant`…) suffit.
@@ -17,13 +17,34 @@ from pathlib import Path
 
 # Composants communs autorisés à écrire un bouton (chemins relatifs à frontend/src, avec / )
 AUTORISES = (
-    "lib/components/ui/",                   # le composant Button et ses voisins (shadcn-svelte)
+    "lib/components/ui/button/",            # le composant Button du socle (0.17.2 : plus tout ui/, Ultron sur Douze points)
     "lib/components/BoutonMaintenu.svelte",
     "lib/components/BoutonLong.svelte",
     "lib/components/IconesLigne.svelte",
     "lib/components/Interrupteur.svelte",
     "lib/components/Rail.svelte",          # la version, en bas du rail
 )
+# 0.17.2 : exceptions propres à une appli (vue plein écran d'invités, télé, cérémonie…), une par ligne dans
+# tools/boutons_nus_permis.txt : « chemin relatif à frontend/src  # raison » ; une ligne sans raison est refusée.
+PERMIS = "tools/boutons_nus_permis.txt"
+
+
+def permis(racine: Path) -> tuple[tuple[str, ...], list[str]]:
+    fichier = racine / PERMIS
+    if not fichier.is_file():
+        return (), []
+    chemins, erreurs = [], []
+    for n, ligne in enumerate(fichier.read_text(encoding="utf-8").splitlines(), 1):
+        if not ligne.strip() or ligne.lstrip().startswith("#"):
+            continue
+        chemin, _, raison = ligne.partition("#")
+        if not raison.strip():
+            erreurs.append(f"{PERMIS}:{n} : exception sans raison (« chemin  # raison »).")
+            continue
+        chemins.append(chemin.strip())
+    return tuple(chemins), erreurs
+
+
 # Fichiers signés exclus du contrôle des tailles de texte (aucun depuis 0.17.0 : lib/services/ suit l'échelle, lui aussi)
 SIGNES: tuple[str, ...] = ()
 
@@ -57,7 +78,7 @@ def controler(racine: Path) -> list[str]:
     src = racine / "frontend" / "src"
     if not src.is_dir():
         return [f"Dossier introuvable : {src}"]
-    problemes: list[str] = []
+    exceptions, problemes = permis(racine)
     consigne = ("employer Button (lib/components/ui/button) ou un composant commun "
                 "(BoutonMaintenu, BoutonLong, IconesLigne, Interrupteur).")
     for fichier in sorted(src.rglob("*")):
@@ -65,7 +86,7 @@ def controler(racine: Path) -> list[str]:
             continue
         rel = fichier.relative_to(src).as_posix()
         texte = sans_commentaires(fichier.read_text(encoding="utf-8"))
-        if not rel.startswith(AUTORISES):
+        if not rel.startswith(AUTORISES) and rel not in exceptions:
             trouves: list[tuple[int, str]] = []
             for m in BOUTON.finditer(texte):
                 if m.group(0).lstrip("< \t\n").startswith("Button"):      # le composant du socle, pas un bouton natif

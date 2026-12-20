@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.17.2 — 20 décembre 2026 (leçons des lots Douze points et Registre)
+- **Contrôle des boutons** (`tools/controle_boutons.py`) : seul `lib/components/ui/button/` est permis (plus tout `ui/`, où un `<button>` nu passait inaperçu, trouvé par Ultron dans Douze points) ; une exception propre à une appli (vue plein écran d'invités, télé…) se déclare dans `tools/boutons_nus_permis.txt`, une ligne « chemin  # raison », une ligne sans raison est refusée.
+- **Copie de nuit** (`maison.planifier_copie`) : le Journal commun `journal.db`, à côté de la base de l'appli, part aussi dans la copie, sans que l'appli l'ajoute (trouvé par Ultron dans Registre : depuis le Journal commun, l'historique n'était plus copié la nuit) ; une appli sans Journal n'est pas touchée.
+- 2 tests. Jamais essayé sur la vraie installation.
+
 ## 0.17.1 — 20 décembre 2026 (contrat 3 complété : source importée, réglages du lien)
 - **Source importée** (`format.md` § 9) : `Services.ajouter(..., genre="source", contenu=…, importe_le=…)` ; état « importe » ou « vide », jamais d'essai (un `essai` est refusé, « Vérifier » ne lance rien) ; `contenu` nettoyé comme un détail. Fiche commune : voyant plein si importé, lignes « Contenu » et « Importé », pas de bouton « Vérifier ».
 - **Réglages du lien** : `Services.ajouter(..., reglages_lien=[(clé, nom affiché)])` ; la fiche publie `reglages: [{cle, nom}]`, **jamais les valeurs**. L'écran qui les modifie viendra avec chaque appli (pilote : Projectionniste).

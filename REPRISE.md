@@ -2,6 +2,8 @@
 
 Fichier à lire en premier dans une nouvelle session, et à mettre à jour à chaque fin de session, dans le même commit que le code.
 
+## État (20/12/2026) — 0.17.2 : contrôle des boutons limité à `ui/button/` + exceptions avec raison (`tools/boutons_nus_permis.txt`) ; `journal.db` dans la copie de nuit. Applis déjà passées (Projectionniste, Gazette, Chambre noire) : recopier maison.py et le contrôle à leur prochaine version. Ouvert : `est_prive` ne connaît pas les `hotes_prives` de l'Anneau (jbe47.fr), réglage encore « à vérifier » dans le coffre. Jamais essayé sur la vraie installation.
+
 ## État (20/12/2026) — 0.17.1 : contrat 3 complété (fiche « source importée » : `genre="source"`, `contenu`, `importe_le`, états `importe`/`vide`, jamais d'essai ; `reglages_lien` publiés par leur nom seulement). Lu par l'Anneau 0.25.0. Jamais essayé sur la vraie installation.
 
 ## État (20/12/2026) — 0.17.0 : charte commune 0.17.0, lot 0 (socle). Serveur : secrets jamais renvoyés (`Reglages(secrets=…)`, `{regle, fin}`, `publics()`), journal commun `app/journal.py` (signé, diffusé par `--journal`), `VERSION_SOCLE` et `fichiers_communs` dans `/health`, copie de nuit amorcée depuis `copie.json`, `GET /api/changelog`, `GET /api/etat` et essai d'écriture du dossier chaque heure (fichier témoin retiré). Interface : dates communes, bouton à familles, `BoutonMaintenu`, `BoutonLong`, `IconesLigne`, `Repliable` (`pret`), `Rail` et `Changelog`, page À traiter, `Journal`, Réglages par blocs, Connexion commune re-signée, `controle_boutons.py` en CI. Épreuves : Ultron serveur (R1–R18) et interface (F1–F22) corrigés. 449 tests (dont écran, bout en bout sans route simulée).

@@ -65,3 +65,21 @@ def test_taille_au_jugee_echoue(tmp_path, classe):
 def test_lib_services_n_est_plus_exempte(tmp_path):
     racine = arbre(tmp_path, {"lib/services/Services.svelte": "<button>x</button>\n<p class=\"text-sm\">y</p>\n"})
     assert len(controle.controler(racine)) == 2
+
+
+def test_un_bouton_nu_range_dans_ui_n_est_plus_permis_sauf_exception_avec_raison(tmp_path):
+    """0.17.2 (Ultron sur Douze points) : seul ui/button/ est permis ; une exception se déclare avec sa raison."""
+    import importlib.util
+    from pathlib import Path
+    spec = importlib.util.spec_from_file_location("cb", Path(__file__).resolve().parents[1] / "tools" / "controle_boutons.py")
+    cb = importlib.util.module_from_spec(spec); spec.loader.exec_module(cb)
+    nu = tmp_path / "frontend" / "src" / "lib" / "components" / "ui" / "bouton-nu"
+    nu.mkdir(parents=True)
+    (nu / "bouton-nu.svelte").write_text("<button>x</button>\n", encoding="utf-8")
+    assert any("bouton-nu.svelte" in p for p in cb.controler(tmp_path))
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "boutons_nus_permis.txt").write_text("lib/components/ui/bouton-nu/bouton-nu.svelte\n", encoding="utf-8")
+    assert any("sans raison" in p for p in cb.controler(tmp_path))
+    (tmp_path / "tools" / "boutons_nus_permis.txt").write_text(
+        "lib/components/ui/bouton-nu/bouton-nu.svelte  # vue plein écran des invités\n", encoding="utf-8")
+    assert cb.controler(tmp_path) == []
