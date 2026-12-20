@@ -23,7 +23,7 @@ def test_liste_du_socle(client):  # noqa: F811
     assert corps["contrat"] == 3 and corps["appli"] == "socle" and corps["simule"] is False
     (s,) = corps["services"]
     assert set(s) == {"id", "nom", "genre", "cible", "etat", "lit", "ecrit", "reglage", "detail", "verifie_le",
-                      "derniere_ecriture", "gestes", "guide"}
+                      "derniere_ecriture", "gestes", "guide", "contenu", "importe_le", "reglages"}
     assert s["guide"] is None
     assert s["id"] == "anneau" and s["genre"] == "maison" and s["cible"] == "anneau"
 
@@ -177,3 +177,37 @@ def test_guide_relu_et_nettoye():
     assert maison.nettoyer_guide({}) is None and maison.nettoyer_guide("texte") is None
     reg2 = maison.Services("essai").ajouter("a", "A", lit="x", ecrit="x", guide=lambda: 1 / 0)
     assert reg2.liste()["services"][0]["guide"] is None
+
+
+# ---------------------------------------------------------------- 0.17.1 : source importée, réglages du lien (contrat 3)
+
+def test_source_importee_jamais_d_essai_et_etat_importe_ou_vide():
+    import pytest
+    from app import maison
+    reg = maison.Services("essai")
+    quand = {"le": None}
+    reg.ajouter("banque", "Banque d'inspiration", lit="Le fichier importé.", ecrit="Rien.", genre="source",
+                contenu=lambda: "412 articles, 2019-2025", importe_le=lambda: quand["le"])
+    f = reg.liste()["services"][0]
+    assert f["genre"] == "source" and f["etat"] == "vide" and f["importe_le"] is None
+    quand["le"] = "2026-12-20T10:00:00+01:00"
+    f = reg.verifier("banque")                       # aucun essai, la fiche telle quelle
+    assert f["etat"] == "importe" and f["contenu"] == "412 articles, 2019-2025" and f["verifie_le"] is None
+    with pytest.raises(ValueError):
+        maison.Services("x").ajouter("a", "A", lit="", ecrit="", genre="source", essai=lambda: True)
+    with pytest.raises(ValueError):
+        maison.Services("x").ajouter("a", "A", lit="", ecrit="", contenu="3 lignes")
+
+
+def test_reglages_du_lien_publies_par_leur_nom_seulement():
+    import pytest
+    from app import maison
+    reg = maison.Services("essai")
+    reg.ajouter("immich", "Immich", lit="Les albums.", ecrit="Rien.",
+                reglages_lien=[("album_scans", "Album des scans"), {"cle": "tag_date", "nom": "Tag de date"}])
+    f = reg.liste()["services"][0]
+    assert f["reglages"] == [{"cle": "album_scans", "nom": "Album des scans"}, {"cle": "tag_date", "nom": "Tag de date"}]
+    assert "valeur" not in str(f["reglages"])
+    assert reg.liste()["contrat"] == 3                 # ajout sans changer le contrat : un ancien Anneau l'ignore
+    with pytest.raises(ValueError):
+        maison.Services("x").ajouter("a", "A", lit="", ecrit="", reglages_lien=[("Pas Bon!", "x")])

@@ -34,7 +34,7 @@
   const services = $derived(reponse?.services ?? [])
   const enTuiles = $derived(services.length > seuil)
   const choisi = $derived(services.find((s) => s.id === ouvert) ?? null)
-  const MOTS = { repond: 'Répond', ne_repond_pas: 'Ne répond pas', relie: 'Relié', pas_relie: 'Pas relié' }
+  const MOTS = { repond: 'Répond', ne_repond_pas: 'Ne répond pas', relie: 'Relié', pas_relie: 'Pas relié', importe: 'Importé', vide: 'Rien d’importé' }
 
   async function appel(methode, chemin) {
     const r = await fetch(chemin, { method: methode, credentials: 'same-origin', headers: { Accept: 'application/json' } })
@@ -105,7 +105,7 @@
   }
 
   const voyant = (etat) =>
-    etat === 'repond' ? 'bg-primary' : etat === 'ne_repond_pas' ? 'bg-destructive' : etat === 'relie' ? 'bg-muted-foreground' : 'border-2 border-muted-foreground'
+    etat === 'repond' || etat === 'importe' ? 'bg-primary' : etat === 'ne_repond_pas' ? 'bg-destructive' : etat === 'relie' ? 'bg-muted-foreground' : 'border-2 border-muted-foreground'
 
   onMount(lire)
 </script>
@@ -159,4 +159,4 @@
     <p class="mt-4 text-secondaire text-muted-foreground">Touche un service pour voir ce que l'appli y lit et y écrit.</p>
   {/if}
 {/if}
-<!-- empreinte: 87dbdd5bc5dcf736 -->
+<!-- empreinte: d681c866317d41f6 -->

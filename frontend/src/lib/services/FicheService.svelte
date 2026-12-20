@@ -6,7 +6,8 @@
   // (card, border, muted-foreground, primary, destructive, input).
   //
   // service : une entrée de GET /api/maison/services
-  //   { id, nom, etat (repond | ne_repond_pas | relie | pas_relie), lit, ecrit, reglage, detail,
+  //   { id, nom, genre, etat (repond | ne_repond_pas | relie | pas_relie | importe | vide), lit, ecrit, reglage, detail,
+//     contenu, importe_le, reglages: [{ cle, nom }] (0.17.1),
   //     verifie_le, derniere_ecriture, gestes: [{ id, nom }], guide (0.11.0, facultatif) }
   // guide : { reglages: [{ nom, valeur }], allumer: [phrase], pannes: [{ signe, faire: [phrase], commandes: [ligne] }],
   //           une_fois: [{ texte, commande }], terminal, note } — pour un service qu'on allume et répare soi-même
@@ -30,8 +31,9 @@
     titreNiveau = 2,
   } = $props()
 
-  const MOTS = { repond: 'Répond', ne_repond_pas: 'Ne répond pas', relie: 'Relié', pas_relie: 'Pas relié' }
+  const MOTS = { repond: 'Répond', ne_repond_pas: 'Ne répond pas', relie: 'Relié', pas_relie: 'Pas relié', importe: 'Importé', vide: 'Rien d’importé' }
   const regle = $derived(service.etat !== 'pas_relie')
+  const source = $derived(service.genre === 'source')   // 0.17.1 : fichier importé, jamais « Vérifier »
   const geste = $derived(service.gestes?.[0] ?? null)
   // 0.11.1 : « reglage » qui parle de Réglages (un réglage de l'appli, pas une variable) : « Pour le relier » seul
   const titreRelier = $derived((service.reglage || '').includes('Réglages') ? 'Pour le relier' : 'Pour le relier, dans la stack')
@@ -59,7 +61,7 @@
   <div class="flex items-center gap-2.5">
     <span
       aria-hidden="true"
-      class="size-2.5 shrink-0 rounded-full {service.etat === 'repond'
+      class="size-2.5 shrink-0 rounded-full {service.etat === 'repond' || service.etat === 'importe'
         ? 'bg-primary'
         : service.etat === 'ne_repond_pas'
           ? 'bg-destructive'
@@ -85,6 +87,18 @@
       <dt class="text-secondaire text-muted-foreground">Ce qui est écrit</dt>
       <dd class="mt-0.5">{service.ecrit}</dd>
     </div>
+    {#if source}
+      <div>
+        <dt class="text-secondaire text-muted-foreground">Contenu</dt>
+        <dd class="mt-0.5">{service.contenu || 'Rien d’importé.'}</dd>
+      </div>
+      {#if service.importe_le}
+        <div>
+          <dt class="text-secondaire text-muted-foreground">Importé</dt>
+          <dd class="mt-0.5">{age(service.importe_le)}</dd>
+        </div>
+      {/if}
+    {/if}
     {#if !regle && service.reglage}
       <div>
         <dt class="text-secondaire text-muted-foreground">{titreRelier}</dt>
@@ -104,9 +118,9 @@
   <p class="sr-only" aria-live="polite">{annonce || message || (enCours === 'verifier' ? 'Vérification en cours.' : '')}</p>
   {#if message}<p class="mt-3 text-secondaire" role="status">{message}</p>{/if}
 
-  {#if regle && (onverifier || (geste && ongeste))}
+  {#if regle && ((onverifier && !source) || (geste && ongeste))}
     <div class="mt-4 flex flex-wrap items-center gap-2">
-      {#if onverifier}
+      {#if onverifier && !source}
         <Button variant="outline" aria-busy={enCours === 'verifier'} disabled={!!enCours} onclick={() => onverifier(service)}>
           {enCours === 'verifier' ? 'Vérification…' : 'Vérifier'}
         </Button>
@@ -159,4 +173,4 @@
     {#if guide.note}<p class="mt-3 text-petit text-muted-foreground">{guide.note}</p>{/if}
   {/if}
 </article>
-<!-- empreinte: 0b91b288173b6a06 -->
+<!-- empreinte: 5b9c72a2879aeb19 -->

@@ -74,7 +74,7 @@ from pathlib import Path
 
 CONTRAT = 3                   # contrat des fiches « Connexion » (lu par l'Anneau : ne pas changer pour le contrat 4)
 CONTRAT_A_TRAITER = 1         # 0.12.0 : forme de /api/maison/a-traiter (contrat 4)
-VERSION_SOCLE = "0.17.0"      # version du socle d'où vient ce fichier (publiée dans /health : version_socle) ; écrite par tools/diffuser_maison.py
+VERSION_SOCLE = "0.17.1"      # version du socle d'où vient ce fichier (publiée dans /health : version_socle) ; écrite par tools/diffuser_maison.py
 VRAI = {"oui", "1", "true", "yes", "vrai"}
 FAUX = {"non", "0", "false", "no", "faux"}
 
@@ -999,13 +999,14 @@ def sante(request=None, jeton_commun=None, session_ok: bool = False) -> dict:
 
 # ---------------------------------------------------------------- fiches « Connexion » (contrat 3, 0.10.0)
 
-ETATS_SERVICE = ("repond", "ne_repond_pas", "relie", "pas_relie")
-GENRES_SERVICE = ("exterieur", "maison")
+ETATS_SERVICE = ("repond", "ne_repond_pas", "relie", "pas_relie", "importe", "vide")   # 0.17.1 : importe, vide (source importée)
+GENRES_SERVICE = ("exterieur", "maison", "source")   # 0.17.1 : source = fichier importé, jamais « Vérifier »
 DELAI_VERIFIER_S = 30          # au plus un essai par service toutes les 30 s ; avant, le dernier résultat revient
 DUREE_ESSAI_S = 8              # un essai plus long est arrêté et compte « ne répond pas »
 _ADRESSE = re.compile(r"\b(?:https?|wss?|ftp)://\S+", re.I)
 _HOTE_PORT = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b|\b[\w-]+(?:\.[\w-]+)+:\d{2,5}\b")
 _ID_SERVICE = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+_ID_REGLAGE = re.compile(r"^[a-z][a-z0-9_]{0,63}$")   # 0.17.1 : clé d'un réglage du lien
 
 
 def cle_anneau() -> str:
@@ -1069,7 +1070,11 @@ class Services:
       essai              fonction (ou coroutine) LÉGÈRE : lit une version, un état ; n'écrit rien, ne coûte rien,
                          ne réveille rien. Rend True/False, (bool, phrase), ou lève une exception (= ne répond pas).
       reglage            nom de la variable de la stack qui le relie (montré quand il n'est pas réglé)
-      genre              « exterieur » ou « maison » (une autre appli maison ; cible = sa clé)
+      genre              « exterieur », « maison » (une autre appli maison ; cible = sa clé) ou « source » (0.17.1 :
+                         fichier importé ; contenu = phrase « 412 articles, 2019-2025 », importe_le = date ISO ou None ;
+                         jamais d'essai ; état « importe » ou « vide »)
+      reglages_lien      0.17.1 : [(clé, nom affiché)] des réglages de l'appli propres à ce lien ; la fiche n'en
+                         publie que les noms, jamais les valeurs
       geste              {"id", "nom"} : au plus un geste qui écrit (Synchroniser, Livrer…), porté par l'appli
       derniere_ecriture  fonction rendant une date ISO (ou None) : dernière écriture de l'appli chez ce service
       guide              (0.11.0) dict ou fonction rendant un dict, pour un service qu'on allume et répare soi-même
@@ -1092,7 +1097,8 @@ class Services:
 
     def ajouter(self, id: str, nom: str, *, lit: str, ecrit: str, regle=True, essai=None, reglage: str | None = None,
                 genre: str = "exterieur", cible: str | None = None, geste: dict | None = None,
-                derniere_ecriture=None, guide=None) -> "Services":
+                derniere_ecriture=None, guide=None, contenu=None, importe_le=None,
+                reglages_lien=None) -> "Services":
         if not _ID_SERVICE.match(id or ""):
             raise ValueError(f"identifiant de service invalide : {id!r}")
         if id in self._def:
@@ -1101,10 +1107,21 @@ class Services:
             raise ValueError(f"genre inconnu : {genre!r}")
         if geste is not None and not (isinstance(geste, dict) and geste.get("id") and geste.get("nom")):
             raise ValueError("geste attendu sous la forme {'id': …, 'nom': …}")
+        if genre == "source" and essai is not None:
+            raise ValueError("une source importée n'a pas d'essai : elle ne se vérifie pas")
+        if genre != "source" and (contenu is not None or importe_le is not None):
+            raise ValueError("contenu et importe_le ne vont qu'avec genre='source'")
+        lien = []
+        for r in reglages_lien or ():
+            cle, nom_r = (r.get("cle"), r.get("nom")) if isinstance(r, dict) else (tuple(r) + (None, None))[:2]
+            if not isinstance(cle, str) or not _ID_REGLAGE.match(cle) or not isinstance(nom_r, str) or not nom_r:
+                raise ValueError(f"réglage du lien attendu sous la forme (clé, nom affiché) : {r!r}")
+            lien.append({"cle": cle, "nom": nom_r[:80]})
         self._ordre.append(id)
         self._def[id] = {"id": id, "nom": nom, "lit": lit, "ecrit": ecrit or "Rien.", "regle": regle, "essai": essai,
                          "reglage": reglage, "genre": genre, "cible": cible, "geste": geste,
-                         "derniere_ecriture": derniere_ecriture, "guide": guide}
+                         "derniere_ecriture": derniere_ecriture, "guide": guide, "contenu": contenu,
+                         "importe_le": importe_le, "reglages_lien": lien}
         return self
 
     def ids(self) -> list[str]:
@@ -1117,7 +1134,18 @@ class Services:
         except Exception:                                 # noqa: BLE001 — un réglage illisible = pas relié
             regle = False
         dernier = self._dernier.get(id) or {}
-        if not regle:
+        source = d["genre"] == "source"
+        try:
+            importe = _valeur(d["importe_le"]) if source and d["importe_le"] is not None else None
+        except Exception:                                 # noqa: BLE001 — date illisible = rien d'importé
+            importe = None
+        try:
+            contenu = _valeur(d["contenu"]) if source and d["contenu"] is not None else None
+        except Exception:                                 # noqa: BLE001
+            contenu = None
+        if source:
+            etat = "importe" if isinstance(importe, str) and importe else "vide"
+        elif not regle:
             etat = "pas_relie"
         elif dernier:
             etat = "repond" if dernier.get("ok") else "ne_repond_pas"
@@ -1136,7 +1164,11 @@ class Services:
                 "detail": dernier.get("detail") if regle else None,
                 "verifie_le": dernier.get("le") if regle else None,
                 "derniere_ecriture": ecriture if isinstance(ecriture, str) else None,
-                "gestes": [dict(d["geste"])] if d["geste"] else [], "guide": guide}
+                "gestes": [dict(d["geste"])] if d["geste"] else [], "guide": guide,
+                # 0.17.1, ajouts au contrat 3 (lus par l'Anneau ≥ 0.25.0, ignorés par les plus anciens) :
+                "contenu": nettoyer_detail(contenu) if isinstance(contenu, str) else None,
+                "importe_le": importe if isinstance(importe, str) and importe else None,
+                "reglages": [dict(r) for r in d["reglages_lien"]]}        # noms seulement, jamais de valeur
 
     def liste(self) -> dict:
         """Réponse de GET /api/maison/services : aucun essai lancé, le dernier résultat et son âge."""
@@ -1165,7 +1197,7 @@ class Services:
             raise KeyError(id)
         d = self._def[id]
         with self._verrou:
-            if self._recent(id) or self._fiche(id)["etat"] == "pas_relie" or d["essai"] is None:
+            if self._recent(id) or self._fiche(id)["etat"] in ("pas_relie", "importe", "vide") or d["essai"] is None:
                 return self._fiche(id)
         try:
             r = d["essai"]()
@@ -1183,7 +1215,7 @@ class Services:
             raise KeyError(id)
         d = self._def[id]
         with self._verrou:
-            if self._recent(id) or self._fiche(id)["etat"] == "pas_relie" or d["essai"] is None:
+            if self._recent(id) or self._fiche(id)["etat"] in ("pas_relie", "importe", "vide") or d["essai"] is None:
                 return self._fiche(id)
         try:
             if asyncio.iscoroutinefunction(d["essai"]):
@@ -1446,4 +1478,4 @@ def empreinte_interface(chemin: str | Path) -> tuple[str, str]:
         return "", hashlib.sha256(texte.rstrip("\n").encode("utf-8")).hexdigest()[:16]
     corps, fin = texte.rsplit(MARQUE_INTERFACE, 1)
     return fin.replace("-->", "").strip(), hashlib.sha256(corps.rstrip("\n").encode("utf-8")).hexdigest()[:16]
-# empreinte: a3708afb59ba140a
+# empreinte: 44b2612d4432a98a
