@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.17.3 — 20 décembre 2026 (un lien n'a pas de pourtour)
+- `Button variant="link"` : `border-transparent`. Le pourtour couleur de l'appli de tous les boutons (§ 12) entourait aussi les liens, au ras du texte qui en débordait (« Toutes les soirées » de Douze points, vu par Julien le 20/12/2026). Un lien reste un lien ; un retour bien visible prend un bouton à contour (`variant="outline"`, hauteur commune) avec une flèche.
+- Jamais essayé sur la vraie installation.
+
 ## 0.17.2 — 20 décembre 2026 (leçons des lots Douze points et Registre)
 - **Contrôle des boutons** (`tools/controle_boutons.py`) : seul `lib/components/ui/button/` est permis (plus tout `ui/`, où un `<button>` nu passait inaperçu, trouvé par Ultron dans Douze points) ; une exception propre à une appli (vue plein écran d'invités, télé…) se déclare dans `tools/boutons_nus_permis.txt`, une ligne « chemin  # raison », une ligne sans raison est refusée.
 - **Copie de nuit** (`maison.planifier_copie`) : le Journal commun `journal.db`, à côté de la base de l'appli, part aussi dans la copie, sans que l'appli l'ajoute (trouvé par Ultron dans Registre : depuis le Journal commun, l'historique n'était plus copié la nuit) ; une appli sans Journal n'est pas touchée.
