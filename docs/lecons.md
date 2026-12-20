@@ -383,4 +383,6 @@ clé    = PBKDF2-SHA256(mot de passe commun, sel "maison-session|", 200 000 tour
 - **Une reprise d'ancien historique se purge la première nuit si on ne l'exclut pas** de la durée de conservation ; une reprise sans clé se double à chaque démarrage.
 - **Un seuil calculé au montage se fige sur 0 si les données arrivent après** : `Repliable` attend `pret`.
 - **Un contrôle par expression régulière se contourne** (`<bUtton>`, `svelte:element`, `role="button"`) : le tester avec des cas qui doivent échouer.
+- **Une expression régulière de Playwright tourne en JavaScript** : `\b` n'y connaît pas les lettres accentuées (`\bIgnoré\b` ne trouve jamais « Ignoré »). Écrire la chaîne sans `\b`, ou `exact=True` (pilote Projectionniste 0.7.0).
+- **Un test d'écran qui lit un texte juste après une annonce** peut passer avant que l'écran se relise : attendre le texte (`wait_for`), jamais `assert … in texte(...)` aussitôt après un geste.
 - **Une couleur d'appli n'est pas une couleur de texte** : le violet de Projectionniste et la prune de Comptoir font moins de 4,5:1 sur la carte. Chaque appli dérive `--app-texte` et `--app-contraste` de sa couleur (méthode OKLCH dans `app.css`).
