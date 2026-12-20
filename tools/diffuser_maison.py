@@ -12,10 +12,16 @@ Fichiers communs :
   python tools/diffuser_maison.py --sans-interface ../verif-dates-photos   # maison.py seul (appli sans Svelte commun)
   python tools/diffuser_maison.py --paperless ../gazette ../dime   # 0.12.0 : ajoute app/paperless.py (signé) et
                                                                    # tests/faux_paperless.py aux applis reliées à Paperless
+  python tools/diffuser_maison.py --journal ../carnet              # 0.17.0 : ajoute app/journal.py (signé, journal commun)
+
+0.17.0 : la ligne « VERSION_SOCLE = "…" » de maison.py, paperless.py et journal.py est réécrite avec la version du
+socle (app/__init__.py) AVANT la signature : la signature couvre cette ligne, et la version publiée dans /health
+(version_socle) est toujours celle du socle d'où vient la copie.
 """
 from __future__ import annotations
 
 import hashlib
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -27,13 +33,37 @@ INTERFACE = [RACINE / "frontend" / "src" / "lib" / "services" / n for n in ("Fic
 MARQUE_INTERFACE = "\n<!-- empreinte: "
 PAPERLESS = RACINE / "app" / "paperless.py"                     # 0.12.0 : client Paperless commun (même marque que maison.py)
 FAUX_PAPERLESS = RACINE / "tests" / "faux_paperless.py"
+JOURNAL = RACINE / "app" / "journal.py"                         # 0.17.0 : journal commun (même marque que maison.py)
+INIT = RACINE / "app" / "__init__.py"
+_LIGNE_VERSION = re.compile(r'^VERSION_SOCLE = "[^"]*"', re.M)
+
+
+def version_socle(init: Path = INIT) -> str:
+    """La version du socle, lue dans app/__init__.py (__version__ = "…")."""
+    m = re.search(r'^__version__ = "([^"]+)"', init.read_text(encoding="utf-8"), re.M)
+    if not m:
+        raise SystemExit(f"__version__ introuvable dans {init}")
+    return m.group(1)
+
+
+def ecrire_version(source: Path, version: str | None = None) -> bool:
+    """Écrit la version du socle dans la ligne « VERSION_SOCLE = "…" » du fichier (le commentaire de fin de ligne
+    reste). Rend vrai si le fichier a cette ligne. Sans effet sur un fichier qui n'en a pas."""
+    texte = source.read_text(encoding="utf-8")
+    if not _LIGNE_VERSION.search(texte):
+        return False
+    neuf = _LIGNE_VERSION.sub(lambda _: f'VERSION_SOCLE = "{version or version_socle()}"', texte, count=1)
+    if neuf != texte:
+        source.write_text(neuf, encoding="utf-8")
+    return True
 
 
 def _empreinte(corps: str) -> str:
     return hashlib.sha256(corps.encode("utf-8")).hexdigest()[:16]
 
 
-def signer(source: Path = SOURCE) -> str:
+def signer(source: Path = SOURCE, version: str | None = None) -> str:
+    ecrire_version(source, version)
     texte = source.read_text(encoding="utf-8")
     corps = texte.rsplit(MARQUE, 1)[0].rstrip("\n")
     empreinte = _empreinte(corps)
@@ -53,9 +83,11 @@ if __name__ == "__main__":
     args = sys.argv[1:]
     avec_interface = "--sans-interface" not in args
     avec_paperless = "--paperless" in args
-    dossiers = [a for a in args if a not in ("--sans-interface", "--paperless")]
+    avec_journal = "--journal" in args
+    dossiers = [a for a in args if a not in ("--sans-interface", "--paperless", "--journal")]
     print("maison.py", signer())
     print("paperless.py", signer(PAPERLESS))
+    print("journal.py", signer(JOURNAL))
     for f in INTERFACE:
         print(f.name, signer_interface(f))
     for dossier in dossiers:
@@ -68,6 +100,9 @@ if __name__ == "__main__":
             for f in INTERFACE:
                 shutil.copyfile(f, rep / f.name)
                 print("copié dans", rep / f.name)
+        if avec_journal:
+            shutil.copyfile(JOURNAL, Path(dossier) / "app" / "journal.py")
+            print("copié dans", Path(dossier) / "app" / "journal.py")
         if avec_paperless:
             shutil.copyfile(PAPERLESS, Path(dossier) / "app" / "paperless.py")
             (Path(dossier) / "tests").mkdir(exist_ok=True)

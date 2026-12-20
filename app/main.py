@@ -1,6 +1,7 @@
 """socle : squelette commun des applis (FastAPI + interface Svelte compilée).
 
-Routes : /health (publique), /api/session, /api/connexion, /api/deconnexion,
+Routes : /health (publique), /api/session, /api/connexion, /api/deconnexion, /api/etat (0.17.0 : dossier de
+données et lecture seule), /api/changelog (0.17.0), /api/journal… (0.17.0, voir journal.py),
 /api/synthese (mesures réelles du conteneur), /api/reglages et /api/restaurer (0.6.0),
 /externe/sauvegarde (jeton commun, pour l'Anneau), /api/maison/services et
 /api/maison/services/{id}/verifier (0.10.0, contrat 3 : session ou ANNEAU_CLE, voir maison.monter_services),
@@ -13,17 +14,18 @@ import logging
 import platform
 import re
 import shutil
+import sqlite3
 import time
 from collections import Counter
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from importlib.metadata import version as version_paquet
 from pathlib import Path
 
 from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
 
-from . import __version__, maison
+from . import __version__, journal as historique, maison
 from .auth import COMMUN, DUREE, Sessions, en_https
 from .config import APPLI, Config, charger
 
@@ -36,12 +38,19 @@ journal = logging.getLogger("socle")
 REGLAGES_DEFAUTS = {
     "message_accueil": "",       # texte affiché en tête de la Synthèse
     "afficher_mesures": True,    # oui/non : le graphique des appels dans la Synthèse
+    "webhook_demo": "",          # 0.17.0 : réglage SECRET de démonstration (adresse d'un webhook) ; jamais renvoyé
 }
+# Réglages secrets (0.17.0, charte § 3.9) : GET /api/reglages rend {"regle", "fin"}, jamais la valeur ; PUT : vide = aucun
+# changement, masque (« •••• », « …abcd ») = 400, null = effacer. Hors sauvegarde, hors journal (pas de valeur gardée).
+REGLAGES_SECRETS = ("webhook_demo",)
+# Libellés du journal : ce que Julien lit (jamais le nom de la clé)
+REGLAGES_LIBELLES = {"message_accueil": "Message d'accueil", "afficher_mesures": "Affichage des mesures",
+                     "webhook_demo": "Adresse de notification"}
 # Anciennes variables de la stack, lues UNE fois (premier démarrage) pour reprendre la valeur, puis plus jamais.
 REGLAGES_VARIABLES = {"message_accueil": "APP_MESSAGE_ACCUEIL"}
 # Clés à ne jamais sortir de l'appli, en plus de ce que maison.est_secret() écarte déjà (un nom de secret).
 # Liste explicite même vide : une appli y met un réglage qui contient un chemin personnel, un nom de proche…
-EXCLUS_SAUVEGARDE: tuple[str, ...] = ()
+EXCLUS_SAUVEGARDE: tuple[str, ...] = tuple(k for k in REGLAGES_SECRETS if not maison.est_secret(k))
 JOUR = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
@@ -56,14 +65,71 @@ def _lire_generation(cfg: Config) -> int:
         return 0
 
 
-def _inscriptible(dossier: Path) -> bool:
+def _essai_ecriture(dossier: Path) -> str:
+    """Écrit un fichier d'essai puis l'efface. « ok » ; « ecriture » : l'écriture est refusée (volume plein, en lecture
+    seule, parti) ; « effacement » : l'écriture passe mais le fichier d'essai ne s'efface pas (le dossier reste utilisable)."""
     essai = dossier / ".essai-ecriture"
     try:
         essai.write_text("ok")
-        essai.unlink()
-        return True
     except OSError:
+        return "ecriture"
+    try:
+        essai.unlink()
+    except OSError:
+        return "effacement"
+    return "ok"
+
+
+def _inscriptible(dossier: Path) -> bool:
+    resultat = _essai_ecriture(dossier)
+    if resultat == "effacement":
+        journal.warning("le dossier de données accepte l'écriture mais pas l'effacement du fichier d'essai")
+    return resultat != "ecriture"
+
+
+TACHE_DONNEES = "ecriture-du-dossier"
+PERIODE_DONNEES_S = 3600
+ID_TUILE_DONNEES = "donnees"
+
+
+def verifier_donnees() -> bool:
+    """Essaie d'écrire dans le dossier de données (fichier d'essai créé puis retiré) et garde le résultat dans ETAT.
+    Au démarrage, puis toutes les heures (tâche « ecriture-du-dossier »). Un refus devient une tuile « À traiter », ET
+    le tour échoue (OSError) : la tâche passe en erreur dans /health. Un fichier d'essai qui ne s'efface pas n'est pas
+    un refus d'écriture (avertissement seulement)."""
+    cfg = ETAT.get("cfg")
+    if cfg is None:
         return False
+    avant = ETAT.get("donnees_ecriture")
+    ok = _inscriptible(cfg.data)
+    ETAT["donnees_ecriture"] = ok
+    if avant is not ok and "a_traiter" in ETAT:
+        ETAT["a_traiter"].oublier()          # l'« À traiter » se recalcule à la prochaine lecture
+    if not ok:
+        journal.warning("le dossier de données refuse l'écriture")
+        raise OSError("le dossier de données refuse l'écriture")
+    return ok
+
+
+def tuiles_a_traiter() -> list[dict]:
+    """Le calcul « À traiter » du socle : une tuile seulement quand le dossier de données refuse l'écriture
+    (nom générique, rien d'acceptable : il n'y a qu'à réparer le volume)."""
+    if ETAT.get("donnees_ecriture", True):
+        return []
+    return [{"id": ID_TUILE_DONNEES, "nom": "Dossier de données", "nombre": 1}]
+
+
+async def surveiller_donnees(dormir=asyncio.sleep, tours: int | None = None) -> None:
+    """Boucle d'une heure (tâche régulière du registre TACHES) ; `dormir` et `tours` servent aux tests."""
+    fait = 0
+    while tours is None or fait < tours:
+        await dormir(PERIODE_DONNEES_S)
+        try:
+            async with maison.TACHES.tour_async(TACHE_DONNEES):
+                await asyncio.to_thread(verifier_donnees)
+        except Exception as exc:                                  # noqa: BLE001 — la boucle ne meurt pas
+            journal.warning("essai d'écriture du dossier de données raté (%s)", maison.message_erreur(exc))
+        fait += 1
 
 
 @asynccontextmanager
@@ -73,13 +139,38 @@ async def cycle(app: FastAPI):
     ETAT.update(cfg=cfg, sessions=Sessions(APPLI, cfg.password, _lire_generation(cfg)),
                 demarrage=datetime.now().astimezone(), debut=time.monotonic(),
                 total=0, minutes=Counter())
-    reglages = maison.Reglages(cfg.data / "reglages.json", REGLAGES_DEFAUTS, REGLAGES_VARIABLES)
+    reglages = maison.Reglages(cfg.data / "reglages.json", REGLAGES_DEFAUTS, REGLAGES_VARIABLES, REGLAGES_SECRETS)
     for k in reglages.repris:      # le nom seulement : la valeur peut être personnelle
         journal.warning("réglage « %s » repris de la variable %s (dernière lecture de cette variable)",
                         k, REGLAGES_VARIABLES[k])
     ETAT["reglages"] = reglages
     ETAT.setdefault("lire_anneau", None)     # les tests y mettent un faux Anneau (argument lire= de maison)
-    yield
+    ETAT["a_traiter"] = A_TRAITER
+    # 0.17.0 : le dossier de données s'essaie d'abord (au démarrage puis toutes les heures) ; un refus fait échouer le tour,
+    # jamais le démarrage
+    maison.TACHES.declarer(TACHE_DONNEES, PERIODE_DONNEES_S)
+    try:
+        with maison.TACHES.tour(TACHE_DONNEES):
+            verifier_donnees()
+    except OSError:
+        pass                                  # déjà dit : ETAT["donnees_ecriture"] vaut False, la tâche est en erreur
+    # journal commun (journal.db). Si la base ne s'ouvre pas (dossier refusé, fichier abîmé), l'appli démarre quand même :
+    # journal absent (None), ses routes répondent 503 « Le journal n'est pas encore prêt. »
+    try:
+        app.state.journal = ETAT["journal"] = historique.Journal(cfg.data / "journal.db")
+        ETAT["journal"].annuleur("reglage", _defaire_reglage)
+    except (OSError, sqlite3.Error) as exc:
+        app.state.journal = ETAT["journal"] = None
+        journal.warning("journal indisponible (%s)", maison.message_erreur(exc))
+    fonds = [asyncio.create_task(surveiller_donnees())]
+    if ETAT["journal"] is not None:
+        fonds.append(asyncio.create_task(ETAT["journal"].planifier_purge()))
+    try:
+        yield
+    finally:
+        for f in fonds:
+            f.cancel()
+        await asyncio.gather(*fonds, return_exceptions=True)
 
 
 app = FastAPI(title=APPLI, version=__version__, lifespan=cycle, docs_url=None, redoc_url=None)
@@ -128,9 +219,10 @@ SERVICES.ajouter(
 )
 # Monté APRÈS la garde : le dernier middleware ajouté passe en premier (la garde ne voit pas ces deux routes).
 maison.monter_services(app, SERVICES, lambda r: "sessions" in ETAT and ETAT["sessions"].connecte(r.cookies))
-# 0.14.0 (contrat 4) : nombres « À traiter » lus par l'Anneau. Le socle n'a pas d'écran « À traiter » : aucune tuile.
-# Une appli passe ici le MÊME calcul que son écran : [{"id": "doublons", "nom": "Doublons", "nombre": 3}, …].
-A_TRAITER = maison.monter_a_traiter(app, lambda: [],
+# 0.14.0 (contrat 4) : nombres « À traiter » lus par l'Anneau. Une appli passe ici le MÊME calcul que son écran :
+# [{"id": "doublons", "nom": "Doublons", "nombre": 3}, …]. 0.17.0 : le socle y met le refus d'écriture du dossier de
+# données (id « donnees », nom générique, jamais acceptable : il n'y a qu'à réparer le volume).
+A_TRAITER = maison.monter_a_traiter(app, tuiles_a_traiter,
                                     lambda r: "sessions" in ETAT and ETAT["sessions"].connecte(r.cookies))
 
 
@@ -185,15 +277,27 @@ def deconnexion():
     return r
 
 
-# ================================================================ exemple d'écriture gardée
+# ================================================================ état du dossier de données et de l'écriture (0.17.0)
+# 0.17.0 : la route « essai d'écriture » (fichier témoin à la demande) est retirée. L'appli essaie d'écrire dans son
+# dossier au démarrage puis toutes les heures (verifier_donnees) ; l'écran lit le résultat ici.
 
-@app.post("/api/essai-ecriture")
-def essai_ecriture():
-    """Modèle d'une route qui écrit : la garde d'abord, l'écriture ensuite. Ici, un simple fichier
-    témoin dans /data (une vraie appli écrirait chez un service extérieur)."""
-    exiger_ecriture("le dossier de données")
-    (ETAT["cfg"].data / "temoin.txt").write_text(datetime.now().isoformat(timespec="seconds"))
-    return {"ok": True}
+@app.get("/api/etat")
+def etat():
+    cfg: Config = ETAT["cfg"]
+    return {"donnees_ecriture": bool(ETAT.get("donnees_ecriture")), "lecture_seule": cfg.lecture_seule,
+            "origine_lecture_seule": cfg.origine_lecture_seule}
+
+
+# ================================================================ journal des versions (0.17.0)
+
+CHANGELOG = Path(__file__).resolve().parent.parent / "CHANGELOG.md"    # dans l'image : /app/CHANGELOG.md (Dockerfile)
+
+
+@app.get("/api/changelog")
+def changelog():
+    """Les 10 dernières versions (Markdown brut, jamais d'HTML) : {"version", "versions": [{version, date, titre, texte}]}."""
+    cfg: Config = ETAT["cfg"]
+    return {"version": __version__, "versions": maison.lire_changelog(cfg.changelog or CHANGELOG, 10)}
 
 
 # ================================================================ synthèse
@@ -231,17 +335,59 @@ def synthese():
 
 @app.get("/api/reglages")
 def lire_reglages():
-    return {"reglages": ETAT["reglages"].tout()}
+    # 0.17.0 : un secret n'y est que {"regle", "fin"} ; `noms` : la table des libellés, la même que celle du Journal
+    # (une seule table pour le serveur et l'écran, F15 bis)
+    return {"reglages": ETAT["reglages"].vue(), "noms": REGLAGES_LIBELLES}
+
+
+def _libelle_reglage(cle: str) -> str:
+    return REGLAGES_LIBELLES.get(cle, "Un réglage")
+
+
+def _noter_reglages(avant: dict, apres: dict, debut: str = "Réglage modifié") -> None:
+    """Écrit au journal ce qui a changé : une ligne annulable pour les réglages ordinaires, une ligne qui ne garde
+    AUCUNE valeur (et n'est pas annulable) pour les secrets. Une panne du journal n'empêche jamais le réglage."""
+    changes = [k for k in apres if apres[k] != avant.get(k)]
+    ordinaires = [k for k in changes if k not in REGLAGES_SECRETS]
+    secrets = [k for k in changes if k in REGLAGES_SECRETS]
+    j = ETAT.get("journal")
+    if j is None:
+        return                                # journal indisponible (voir cycle) : le réglage est fait, rien n'est noté
+    try:
+        if ordinaires:
+            noms = ", ".join(_libelle_reglage(k) for k in ordinaires)
+            j.ecrire("reglage", f"{debut} : {noms}", "ecran", None, avant={k: avant.get(k) for k in ordinaires},
+                     apres={k: apres[k] for k in ordinaires}, annulable=True)
+        if secrets:
+            noms = ", ".join(_libelle_reglage(k) for k in secrets)
+            j.ecrire("reglage-secret", f"{debut} : {noms}", "ecran", None, annulable=False)
+    except Exception as exc:                                       # noqa: BLE001 — le réglage est déjà fait
+        journal.warning("réglage fait, mais non noté au journal (%s)", maison.message_erreur(exc))
+
+
+def _defaire_reglage(avant, apres) -> None:
+    """Annuleur du journal : remet l'ancienne valeur seulement si la valeur actuelle est encore celle d'après. La
+    vérification et l'écriture se font sous le même verrou (Reglages.changer_si). Permis en lecture seule : les
+    réglages sont internes à l'appli (charte § 8), l'annuleur d'un service extérieur appellerait exiger_ecriture."""
+    try:
+        ETAT["reglages"].changer_si(apres or {}, avant or {})
+    except maison.ValeurChangee as exc:
+        raise historique.PlusAnnulable("Ce réglage a changé depuis : rien n'a été remis.") from exc
 
 
 @app.put("/api/reglages")
 def changer_reglages(corps=Body(...)):
     if not isinstance(corps, dict):
         raise HTTPException(400, "Réglages attendus sous la forme {clé: valeur}.")
+    reglages = ETAT["reglages"]
     try:
-        return {"reglages": ETAT["reglages"].changer(corps)}
+        avant, apres = reglages.changer_avec_avant(corps)
+    except maison.ValeurRefusee as exc:
+        return JSONResponse({"detail": f"Valeur refusée : {exc}.", "champ": exc.champ}, status_code=400)
     except (TypeError, ValueError) as exc:
         raise HTTPException(400, f"Valeur refusée : {exc}.") from exc
+    _noter_reglages(avant, apres)
+    return {"reglages": reglages.vue()}
 
 
 # ================================================================ sauvegarde (contrat de sauvegarde 1)
@@ -254,13 +400,18 @@ def externe_sauvegarde(request: Request):
         raise HTTPException(404, "Not Found")                 # MAISON_JETON vide : porte fermée
     if not maison.jeton_valide(maison.jeton_propose(request.headers), acceptes):
         raise HTTPException(401, "Jeton commun manquant ou invalide.")
-    return maison.sauvegarde(APPLI, __version__, ETAT["reglages"].tout(), exclus=EXCLUS_SAUVEGARDE)
+    return maison.sauvegarde(APPLI, __version__, ETAT["reglages"].publics(), exclus=EXCLUS_SAUVEGARDE)
 
 
 def _demander_anneau(le: str = "") -> dict:
     """Demande à l'Anneau ; ses pannes deviennent des messages clairs (404 rien à restaurer, 503 injoignable)."""
-    if le and not JOUR.match(le):
-        raise HTTPException(400, "Date attendue sous la forme AAAA-MM-JJ.")
+    if le:
+        try:
+            if not JOUR.match(le):
+                raise ValueError(le)
+            date.fromisoformat(le)                                # « 2026-13-45 » a la bonne forme mais n'est pas une date
+        except ValueError as exc:
+            raise HTTPException(400, "Date attendue sous la forme AAAA-MM-JJ.") from exc
     try:
         reponse = maison.lire_sauvegarde(APPLI, le, lire=ETAT.get("lire_anneau"))
     except Exception as exc:                                  # noqa: BLE001 — urllib, réseau, JSON…
@@ -283,7 +434,7 @@ def restaurer_voir(le: str = ""):
         return {"dates": [d for d in dates if isinstance(d, str)]}
     sauve = _demander_anneau(le)
     return {"le": le, "version": sauve.get("version", ""),
-            "differences": maison.differences(ETAT["reglages"].tout(), sauve["reglages"], EXCLUS_SAUVEGARDE)}
+            "differences": maison.differences(ETAT["reglages"].publics(), sauve["reglages"], EXCLUS_SAUVEGARDE)}
 
 
 @app.post("/api/restaurer")
@@ -293,15 +444,25 @@ def restaurer(corps: dict = Body(...)):
         raise HTTPException(400, "Choisis la date de la sauvegarde à restaurer.")
     sauve = _demander_anneau(le)
     reglages = ETAT["reglages"]
+    avant: dict = {}                           # valeurs d'avant, prises sous le verrou à chaque changement
     appliques, ignores = [], []
-    for d in maison.differences(reglages.tout(), sauve["reglages"], EXCLUS_SAUVEGARDE):
+    for d in maison.differences(reglages.publics(), sauve["reglages"], EXCLUS_SAUVEGARDE):
         try:
-            reglages.changer({d["cle"]: d["sauve"]})
+            d_avant, _ = reglages.changer_avec_avant({d["cle"]: d["sauve"]})
+            avant.setdefault(d["cle"], d_avant[d["cle"]])
             appliques.append(d["cle"])
         except (TypeError, ValueError):
             ignores.append(d["cle"])          # valeur d'une ancienne version qui n'a plus le bon type
     journal.warning("réglages restaurés depuis la sauvegarde du %s : %s", le, ", ".join(appliques) or "aucun")
-    return {"le": le, "appliques": appliques, "ignores": ignores, "reglages": reglages.tout()}
+    if appliques:
+        apres_tout = reglages.tout()
+        _noter_reglages(avant, {k: apres_tout[k] for k in appliques}, f"Réglages restaurés depuis la sauvegarde du {historique.date_courte(le)}")
+    return {"le": le, "appliques": appliques, "ignores": ignores, "reglages": reglages.vue()}
+
+
+# ================================================================ journal commun (0.17.0)
+# AVANT la route qui sert l'interface (adresse fourre-tout), APRÈS la garde et la lecture seule.
+historique.monter(app, lambda r: "sessions" in ETAT and ETAT["sessions"].connecte(r.cookies), exiger_ecriture)
 
 
 # ================================================================ interface

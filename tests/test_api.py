@@ -73,18 +73,37 @@ def test_interface_non_compilee_signalee(client):
     assert r.status_code == 404 and "non compilée" in r.json()["detail"]
 
 
-def test_lecture_seule_refuse_avant_d_ecrire(client, tmp_path):
+def test_lecture_seule_dans_la_session_et_l_etat(client):
     import dataclasses
     connecter(client)
     assert client.get("/api/session").json()["lecture_seule"] is False
-    assert client.post("/api/essai-ecriture").status_code == 200 and (tmp_path / "temoin.txt").exists()
-    (tmp_path / "temoin.txt").unlink()
-    main.ETAT["cfg"] = dataclasses.replace(main.ETAT["cfg"], lecture_seule=True)
+    assert client.get("/api/etat").json() == {"donnees_ecriture": True, "lecture_seule": False,
+                                              "origine_lecture_seule": ""}
+    main.ETAT["cfg"] = dataclasses.replace(main.ETAT["cfg"], lecture_seule=True, origine_lecture_seule="maison")
     assert client.get("/api/session").json()["lecture_seule"] is True
-    r = client.post("/api/essai-ecriture")
-    assert r.status_code == 409 and "lecture seule" in r.json()["detail"]
-    assert not (tmp_path / "temoin.txt").exists()
+    assert client.get("/api/etat").json() == {"donnees_ecriture": True, "lecture_seule": True,
+                                              "origine_lecture_seule": "maison"}
     assert client.get("/api/synthese").status_code == 200           # la lecture continue
+
+
+def test_lecture_seule_refuse_avant_d_ecrire(client):
+    """Un annuleur qui touche un service appelle `exiger_ecriture` : refus 409 avant toute écriture (le journal, lui,
+    ne refuse rien d'office : l'annuleur des réglages reste permis)."""
+    import dataclasses
+    connecter(client)
+    journal = main.ETAT["journal"]
+    journal.annuleur("service", lambda avant, apres: main.exiger_ecriture("un service"))
+    n = journal.ecrire("service", "Un service touché", "ecran", annulable=True)
+    main.ETAT["cfg"] = dataclasses.replace(main.ETAT["cfg"], lecture_seule=True)
+    r = client.post(f"/api/journal/{n}/annuler")
+    assert r.status_code == 409 and "lecture seule" in r.json()["detail"]
+    assert journal.ligne(n)["annulee"] is False
+
+
+def test_la_route_du_fichier_temoin_n_existe_plus(client, tmp_path):
+    connecter(client)
+    assert client.post("/api/essai-ecriture").status_code in (404, 405)
+    assert not (tmp_path / "temoin.txt").exists()
 
 
 def test_cookie_secure_seulement_en_https(client):

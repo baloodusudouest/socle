@@ -14,6 +14,7 @@ from app.config import Config, charger
 
 MOT_DE_PASSE = "mot-de-passe-de-test"
 JETON = "jeton-commun-de-test"
+SECRET_VIDE = {"regle": False, "fin": ""}      # 0.17.0 : le réglage secret de démonstration tel que l'API le rend
 
 
 class FauxAnneau:
@@ -101,7 +102,9 @@ def test_lecture_seule_forcee_par_l_appli(monkeypatch, tmp_path):
 # ================================================================ réglages
 
 def test_reglages_defauts_et_session(client):
-    assert client.get("/api/reglages").json() == {"reglages": {"message_accueil": "", "afficher_mesures": True}}
+    rep = client.get("/api/reglages").json()
+    assert rep["reglages"] == {"message_accueil": "", "afficher_mesures": True, "webhook_demo": SECRET_VIDE}
+    assert set(rep["noms"]) == set(rep["reglages"])        # une seule table de libellés, serveur et écran (F15 bis)
     assert client.get("/api/session").json()["origine_lecture_seule"] == ""
 
 
@@ -133,8 +136,9 @@ def test_reprise_de_la_variable_au_premier_demarrage_puis_ignoree(tmp_path, env,
 def test_put_reglages(client, tmp_path):
     r = client.put("/api/reglages", json={"message_accueil": "Salut", "afficher_mesures": False, "inconnu": 1})
     assert r.status_code == 200
-    assert r.json()["reglages"] == {"message_accueil": "Salut", "afficher_mesures": False}
-    assert json.loads((tmp_path / "reglages.json").read_text()) == r.json()["reglages"]
+    assert r.json()["reglages"] == {"message_accueil": "Salut", "afficher_mesures": False, "webhook_demo": SECRET_VIDE}
+    assert json.loads((tmp_path / "reglages.json").read_text()) == {"message_accueil": "Salut", "afficher_mesures": False,
+                                                                   "webhook_demo": ""}
     assert r.headers["cache-control"] == "no-store"
 
 
@@ -143,7 +147,8 @@ def test_put_reglages(client, tmp_path):
 def test_put_reglages_mauvais_type(client, corps):
     r = client.put("/api/reglages", json=corps)
     assert r.status_code == 400 and r.json()["detail"]
-    assert client.get("/api/reglages").json()["reglages"] == {"message_accueil": "", "afficher_mesures": True}
+    assert client.get("/api/reglages").json()["reglages"] == {"message_accueil": "", "afficher_mesures": True,
+                                                              "webhook_demo": SECRET_VIDE}
 
 
 def test_reglages_permis_en_lecture_seule(client):
@@ -193,8 +198,9 @@ def test_sauvegarde_contenu(client, env, monkeypatch):
 
 def test_sauvegarde_sans_exclusion_rend_tous_les_reglages(client):
     s = client.get("/externe/sauvegarde", headers={"Authorization": f"Bearer {JETON}"}).json()
-    assert set(s["reglages"]) == set(main.REGLAGES_DEFAUTS)
-    assert set(s) == {"contrat", "appli", "version", "le", "reglages", "ecartes"} and s["ecartes"] == []   # 0.8.2 : noms écartés listés
+    # 0.17.0 : le réglage secret de démonstration est retiré avant la sauvegarde (Reglages.publics) : ni valeur, ni nom
+    assert set(s["reglages"]) == set(main.REGLAGES_DEFAUTS) - {"webhook_demo"}
+    assert set(s) == {"contrat", "appli", "version", "le", "reglages", "ecartes"} and s["ecartes"] == []
 
 
 # ================================================================ restaurer
@@ -216,9 +222,10 @@ def test_restaurer_differences(client):
 def test_restaurer_applique(client, tmp_path, caplog):
     r = client.post("/api/restaurer", json={"le": "2026-11-15"})
     assert r.status_code == 200
-    assert r.json()["reglages"] == {"message_accueil": "Bonjour d'hier", "afficher_mesures": False}
+    assert r.json()["reglages"] == {"message_accueil": "Bonjour d'hier", "afficher_mesures": False,
+                                    "webhook_demo": SECRET_VIDE}
     assert sorted(r.json()["appliques"]) == ["afficher_mesures", "message_accueil"] and r.json()["ignores"] == []
-    assert json.loads((tmp_path / "reglages.json").read_text()) == r.json()["reglages"]
+    assert json.loads((tmp_path / "reglages.json").read_text())["message_accueil"] == "Bonjour d'hier"
     assert "jeton_glisse" not in (tmp_path / "reglages.json").read_text()
     assert "restaurés depuis la sauvegarde du 2026-11-15" in caplog.text
     assert client.get("/api/restaurer", params={"le": "2026-11-15"}).json()["differences"] == []
@@ -228,7 +235,7 @@ def test_restaurer_ignore_une_valeur_de_mauvais_type(client):
     client.put("/api/reglages", json={"message_accueil": "Aujourd'hui"})
     r = client.post("/api/restaurer", json={"le": "2026-11-14"}).json()
     assert r["appliques"] == ["message_accueil"] and r["ignores"] == ["afficher_mesures"]
-    assert r["reglages"] == {"message_accueil": "", "afficher_mesures": True}
+    assert r["reglages"] == {"message_accueil": "", "afficher_mesures": True, "webhook_demo": SECRET_VIDE}
 
 
 def test_restaurer_date_inconnue_ou_mal_ecrite(client):

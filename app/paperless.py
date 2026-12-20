@@ -37,7 +37,8 @@ from pathlib import Path
 
 log = logging.getLogger("maison.paperless")
 
-VERSION = "0.16.0"            # version du socle d'où vient ce fichier
+VERSION_SOCLE = "0.17.0"      # version du socle d'où vient ce fichier ; écrite par tools/diffuser_maison.py
+VERSION = VERSION_SOCLE       # ancien nom, gardé
 VERSION_API = 10              # relevée par la sonde du 21/11/2026 (Paperless-ngx 3.5.1)
 DELAI_S = 10.0                # délai d'une requête
 TITRE_MAX_OCTETS = 100        # socle 0.14.1 : le titre devient le nom des fichiers ; dans le dossier chiffré du NAS un nom
@@ -646,4 +647,4 @@ def declarer_service(services, client: Paperless, file: FileEnvois | None, *, li
                      reglage=reglage,
                      derniere_ecriture=(lambda: file.resume()["dernier_range"]) if file is not None else None)
     return services
-# empreinte: 03266438c5271d7d
+# empreinte: 8cad92cf115e1390

@@ -371,3 +371,16 @@ clé    = PBKDF2-SHA256(mot de passe commun, sel "maison-session|", 200 000 tour
 
 - **Jamais de `git stash` entre `git add` et `git commit`.** `stash pop` rend les fichiers modifiés mais pas leur état « ajouté » : le commit n'a pris que les fichiers nouveaux, l'image a cassé en CI (carnet 3.20.0). Contrôler avec `git diff --cached --stat` juste avant de valider.
 - **Deux applis qui comparent la même chose finissent par se contredire.** carnet et Racines jugeaient tous deux les dates arbre ↔ contacts ; un désaccord réglé d'un côté revenait de l'autre. Un seul juge (Racines, décision du 13/12/2026).
+
+## 31. Charte commune 0.17.0 : boutons, journal, secrets (appris en construisant le socle 0.17.0, 20/12/2026)
+
+- **Un bouton de confirmation qui apparaît à la place du bouton d'origine se fait valider par un double toucher.** « Supprimer » puis « Valider » au même endroit : deux touchers à 80 ms suppriment sans confirmation. `BoutonMaintenu` ignore « Valider » 600 ms après son apparition, ainsi que `detail > 1` et la répétition de touche ; les tests attendent 700 ms avant de le toucher.
+- **`setPointerCapture` empêche `pointerleave`** : un appui maintenu qui glisse hors du bouton continue. Contrôler la position à chaque `pointermove`.
+- **Safari ne donne pas le focus à un `<button>` touché** : un `blur` peut annuler un geste en deux temps avant le clic. `tabindex="0"` et annulation seulement sur un `focusout` vers l'extérieur du composant.
+- **tailwind-merge prend les tailles nommées (`text-petit`) pour des couleurs** et les retire quand une couleur `text-…` suit. Déclarer l'échelle `--text-*` dans `utils.ts` et dans `tv`.
+- **Masquer un secret à l'écran ne suffit pas** : la route ne doit jamais le renvoyer (`{regle, fin}`), le formulaire ne doit pas pouvoir renvoyer le masque (« •••• », « … », « ... », espace de largeur nulle) et la sauvegarde exclut d'office les secrets du `Reglages`, même mal nommés.
+- **Un module nommé `journal` masque le logger `journal`** des applis : importer `from . import journal as historique`.
+- **Une reprise d'ancien historique se purge la première nuit si on ne l'exclut pas** de la durée de conservation ; une reprise sans clé se double à chaque démarrage.
+- **Un seuil calculé au montage se fige sur 0 si les données arrivent après** : `Repliable` attend `pret`.
+- **Un contrôle par expression régulière se contourne** (`<bUtton>`, `svelte:element`, `role="button"`) : le tester avec des cas qui doivent échouer.
+- **Une couleur d'appli n'est pas une couleur de texte** : le violet de Projectionniste et la prune de Comptoir font moins de 4,5:1 sur la carte. Chaque appli dérive `--app-texte` et `--app-contraste` de sa couleur (méthode OKLCH dans `app.css`).
