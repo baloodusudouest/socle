@@ -935,7 +935,7 @@ def test_changelog_fond_inerte_et_focus(navigateur, adresse):
     ouvreur.press("Enter")
     page.get_by_role("dialog").wait_for()
     assert page.evaluate("document.querySelector('nav[aria-label=Sections]').closest('[inert]') !== null")
-    assert page.get_by_role("dialog").get_by_text("Revue des écrans").is_visible()   # le titre de la version
+    page.get_by_role("dialog").get_by_text("Revue des écrans").wait_for(state="visible", timeout=5000)   # le titre de la version (chargé après l'ouverture)
     page.keyboard.press("Escape")
     page.get_by_role("dialog").wait_for(state="detached")
     assert page.evaluate("document.querySelector('[inert]')") is None
