@@ -518,7 +518,7 @@ def test_journal_lire_filtrer_annuler(navigateur, adresse, taille):
     assert bloc.get_by_role("button", name="Annuler", exact=True).count() == 6     # 1, 4, 5, 6, 7, 8
     assert bloc.get_by_role("button", name="Annuler les 12 lignes").count() == 1     # F19 : le nombre vient du serveur, une seule fois par geste
     bloc.get_by_role("button", name="Annuler", exact=True).first.click()
-    bloc.get_by_text("a changé depuis").wait_for()
+    bloc.get_by_text("a changé depuis").first.wait_for()
     assert len(annulations) == 1 and annulations[0].endswith("/api/journal/1/annuler")
     bloc.get_by_role("button", name="Automatique", exact=True).click()
     bloc.locator("button[aria-pressed=true]", has_text="Automatique").wait_for()
