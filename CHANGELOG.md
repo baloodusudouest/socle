@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.17.8 — 21 décembre 2026 (annulation du Journal hors de la boucle)
+- **Journal** (`app/journal.py`) : `POST /api/journal/{id}/annuler` était en `async def` et appelait `annuler()` (donc l'annuleur de l'appli : verrous, écritures chez des services distants) directement dans la boucle ; pendant une annulation, toute l'appli se figeait (`/health`, `/ha/…`, l'écran). L'annulation tourne maintenant dans un fil (`run_in_threadpool`) ; lecture du corps facultatif `{le, phrase}`, 404, 409 et compatibilité sans corps inchangés. Les autres routes de `journal.py` (`GET /api/journal`, `POST /api/journal/geste/{geste}/annuler`) sont en `def` (déjà dans un fil) ; dans `maison.py`, aucune route `async` n'appelle de code bloquant de l'appli (`verifier_async` utilise `to_thread`, `ATraiter.lire` passe par `run_in_threadpool`, `Services.liste` ne lit que la mémoire).
+- Test : un annuleur qui dort 2 s n'empêche pas `/health` de répondre pendant ce temps (httpx `AsyncClient` + `ASGITransport`). `journal.py` re-signé (version 0.17.8), à rediffuser : `python tools/diffuser_maison.py --journal <appli>`. Jamais essayé sur la vraie installation.
+
 ## 0.17.7 — 21 décembre 2026 (bouton en attente qui dit pourquoi)
 - **Bouton en attente qui dit pourquoi** : `Button` reçoit `pourquoi` ; en `attente`, un clic affiche la phrase sous le bouton (role="status") au lieu d'être avalé en silence ; elle s'efface quand le bouton est prêt (repris de l'Anneau 0.26.0). Jamais essayé sur la vraie installation.
 

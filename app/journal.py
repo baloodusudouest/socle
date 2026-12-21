@@ -50,7 +50,7 @@ from . import maison
 
 MAX_ID = 2**62                # au-delà : aucune ligne (SQLite refuse les entiers plus grands)
 MAX_PAGE = 100_000
-VERSION_SOCLE = "0.17.7"      # version du socle d'où vient ce fichier ; écrite par tools/diffuser_maison.py
+VERSION_SOCLE = "0.17.8"      # version du socle d'où vient ce fichier ; écrite par tools/diffuser_maison.py
 ORIGINES = ("ecran", "automatique", "externe")
 PAR_PAGE = 50
 JOURS_CONSERVES = 400         # une ligne plus vieille est purgée chaque nuit
@@ -439,6 +439,7 @@ def monter(app, session_ok, exiger_ecriture, journal: Journal | None = None) -> 
     (`journal.exiger_ecriture`) ; le journal lui-même n'interdit rien en lecture seule."""
     from fastapi import APIRouter, HTTPException, Request
     from fastapi.responses import JSONResponse
+    from starlette.concurrency import run_in_threadpool
 
     if _route_fourre_tout(app):
         raise RuntimeError("monter le journal AVANT la route fourre-tout qui sert l'interface (adresse « {…:path} »)")
@@ -491,7 +492,8 @@ def monter(app, session_ok, exiger_ecriture, journal: Journal | None = None) -> 
         corps = corps if isinstance(corps, dict) else {}
         le = corps.get("le") if isinstance(corps.get("le"), str) else None
         phrase = corps.get("phrase") if isinstance(corps.get("phrase"), str) else None
-        return agir(request, lambda j: {"ok": True, **j.annuler(id, le, phrase)})
+        # 0.17.8 : l'annuleur de l'appli (verrous, écritures chez des services) tourne dans un fil, jamais dans la boucle
+        return await run_in_threadpool(agir, request, lambda j: {"ok": True, **j.annuler(id, le, phrase)})
 
     app.include_router(routeur)
-# empreinte: b1d688a26333f26c
+# empreinte: a35f43677f569e65

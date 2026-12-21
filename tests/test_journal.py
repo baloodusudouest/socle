@@ -531,3 +531,37 @@ def test_route_annuler_sans_corps_reste_acceptee(client):
     client.put("/api/reglages", json={"message_accueil": "Bonjour"})
     n = client.get("/api/journal").json()["lignes"][0]["id"]
     assert client.post(f"/api/journal/{n}/annuler").status_code == 200          # appli pas encore rediffusée
+
+
+# ---------------------------------------------------------------- 0.17.8 : une annulation lente ne fige pas l'appli
+
+def test_annulation_lente_ne_fige_pas_la_boucle(tmp_path):
+    import time
+
+    import httpx
+    from fastapi import FastAPI
+
+    app = FastAPI()
+    j = Journal(tmp_path / "journal.db")
+    j.annuleur("lent", lambda avant, apres: time.sleep(2))          # un service distant qui répond lentement
+    n = j.ecrire("lent", "Chose lente", "ecran", avant={"a": 1}, apres={"a": 2}, annulable=True)
+
+    @app.get("/health")
+    async def sante():
+        return {"ok": True}
+
+    historique.monter(app, lambda request: True, lambda quoi: None, j)
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            lent = asyncio.create_task(c.post(f"/api/journal/{n}/annuler"))
+            await asyncio.sleep(0.3)                                 # l'annulation dort dans son fil
+            debut = time.monotonic()
+            r = await c.get("/health")
+            attente = time.monotonic() - debut
+            assert r.status_code == 200 and attente < 1.0, f"/health a attendu {attente:.2f} s"
+            assert not lent.done()                                   # l'annulation n'est pas finie
+            assert (await lent).status_code == 200
+
+    asyncio.run(scenario())
+    assert j.ligne(n)["annulee"] is True
