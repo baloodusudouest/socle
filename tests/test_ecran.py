@@ -396,6 +396,33 @@ def test_ordre_du_menu_et_rail(navigateur, adresse, taille):
     page.close()
 
 
+@pytest.mark.parametrize("taille", ["iphone", "petit"])
+def test_rail_neuf_entrees_tiennent_sur_iphone(navigateur, adresse, taille):
+    """0.17.5 : à 9 entrées (Bastide) le rail débordait ; les entrées se partagent la largeur. Le socle n'en a que 4 :
+    on en clone 5 (mêmes classes), dont une avec compteur."""
+    page, erreurs = ouvrir(navigateur, adresse, taille, "synthese")
+    page.evaluate("""() => {
+        const nav = document.querySelector('nav[aria-label=Sections]')
+        const modele = nav.querySelector(':scope > a')
+        for (let i = 0; i < 5; i++) {
+            const a = modele.cloneNode(true)
+            a.setAttribute('aria-label', 'Écran ' + i)
+            a.removeAttribute('aria-current')
+            nav.appendChild(a)
+        }
+    }""")
+    nav = page.locator("nav[aria-label=Sections]")
+    liens = nav.locator(":scope > a")
+    assert liens.count() == 9
+    assert not page.evaluate("(n => n.scrollWidth > n.clientWidth + 1)(document.querySelector('nav[aria-label=Sections]'))")
+    sans_debordement(page)
+    largeur = TAILLES[taille]["width"]
+    for b in (l.bounding_box() for l in liens.all()):
+        assert b["x"] >= -0.5 and b["x"] + b["width"] <= largeur + 0.5 and b["width"] >= 30
+    page.close()
+    assert erreurs == []
+
+
 def test_ecran_d_ouverture_et_adresses_precises(navigateur, adresse):
     page, erreurs = ouvrir(navigateur, adresse, "pc", "")                    # adresse vide : l'écran principal
     assert page.get_by_role("heading", level=1).inner_text() == "Synthèse"

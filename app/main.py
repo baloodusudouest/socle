@@ -43,7 +43,7 @@ REGLAGES_DEFAUTS = {
 # Réglages secrets (0.17.0, charte § 3.9) : GET /api/reglages rend {"regle", "fin"}, jamais la valeur ; PUT : vide = aucun
 # changement, masque (« •••• », « …abcd ») = 400, null = effacer. Hors sauvegarde, hors journal (pas de valeur gardée).
 REGLAGES_SECRETS = ("webhook_demo",)
-# Libellés du journal : ce que Julien lit (jamais le nom de la clé)
+# Libellés du journal : ce que l'on lit (jamais le nom de la clé)
 REGLAGES_LIBELLES = {"message_accueil": "Message d'accueil", "afficher_mesures": "Affichage des mesures",
                      "webhook_demo": "Adresse de notification"}
 # Anciennes variables de la stack, lues UNE fois (premier démarrage) pour reprendre la valeur, puis plus jamais.

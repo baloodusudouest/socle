@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.17.5 — 21 décembre 2026 (empreinte Paperless MD5 ou SHA-256, rail à 9 entrées sur iPhone)
+- **Empreinte Paperless** (`app/paperless.py`) : sur Paperless 3.x l'empreinte de l'original peut être un SHA-256 (64 caractères), éventuellement préfixée `md5:` / `sha256:`. Nouveaux `meme_empreinte(octets, valeur_paperless)` (algorithme lu sur la longueur après retrait du préfixe ; jamais égal sur une forme inconnue, un préfixe qui contredit la longueur ou des caractères non hexadécimaux), `empreinte_comme(octets, valeur)`, `forme_empreinte`, `sha256`. `Paperless.chercher_octets` cherche par la forme que Paperless garde (celle déjà vue d'abord, puis l'autre) ; `FileEnvois` enregistre `md5` (compatibilité des anciens enregistrements) et `sha256`, et `_deja_la` cherche par les deux. `empreinte_originale` rend la valeur telle que Paperless la garde : comparer avec `meme_empreinte`, jamais avec `==`. Faux Paperless : `FauxPaperless(empreinte="md5" | "sha256" | "md5:" | "sha256:")`. Non géré : un Paperless qui garde l'empreinte préfixée ne trouve pas un fichier par le filtre `checksum__iexact` sur l'empreinte nue (un doublon peut alors partir).
+- **Rail** (`Rail.svelte`) : sur iPhone les entrées se partagent la largeur (`min-w-0 justify-center px-0 max-md:flex-1`), pour que 9 entrées tiennent sur 360 px (resserrement repris de Bastide) ; `md:justify-start` : PC inchangé. Test d'écran à 9 entrées (iPhone et 360 px).
+- Commentaire de `app/main.py` sans prénom. `paperless.py`, `maison.py` et `journal.py` re-signés (version 0.17.5). Jamais essayé sur la vraie installation (ni un Paperless 3.x réel en SHA-256, ni un vrai iPhone).
+
 ## 0.17.4 — 21 décembre 2026 (fichiers communs sans prénom)
 - `app/journal.py` et `Repliable.svelte` : plus de prénom dans les commentaires (ils sont recopiés dans des dépôts publics). Aucun changement de comportement.
 

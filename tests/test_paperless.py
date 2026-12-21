@@ -415,3 +415,78 @@ def test_droits_manquants(faux):
     c = client(faux, jeton="jeton-dime")
     assert c.droits_manquants(["view_document", "change_document", "view_tag"]) == ["change_document"]
     assert client(faux).droits_manquants(["change_document"]) == []
+
+
+# ---------------------------------------------------------------- 0.17.5 : empreinte MD5 ou SHA-256 (Paperless 3.x)
+
+PDF = b"%PDF-1.4 numero 1"
+
+
+def test_meme_empreinte_md5_et_sha256():
+    assert paperless.meme_empreinte(PDF, paperless.md5(PDF))
+    assert paperless.meme_empreinte(PDF, paperless.sha256(PDF))
+    assert paperless.meme_empreinte(PDF, paperless.sha256(PDF).upper())          # casse indifférente
+    assert not paperless.meme_empreinte(PDF + b"x", paperless.md5(PDF))
+    assert not paperless.meme_empreinte(PDF + b"x", paperless.sha256(PDF))
+
+
+def test_meme_empreinte_avec_prefixe():
+    for pre in ("md5:", "MD5 : ", "md5="):
+        assert paperless.meme_empreinte(PDF, pre + paperless.md5(PDF))
+    for pre in ("sha256:", "sha-256: ", "SHA256="):
+        assert paperless.meme_empreinte(PDF, pre + paperless.sha256(PDF))
+    assert not paperless.meme_empreinte(PDF, "sha256:" + paperless.md5(PDF))     # le préfixe contredit la longueur
+    assert not paperless.meme_empreinte(PDF, "md5:" + paperless.sha256(PDF))
+
+
+@pytest.mark.parametrize("valeur", [None, "", "  ", "abc", paperless.md5(PDF)[:-1], paperless.sha256(PDF)[:40],
+                                    paperless.sha256(PDF) + "0", "sha1:" + paperless.md5(PDF), "z" * 32, "g" * 64,
+                                    "sha512:" + paperless.sha256(PDF)])
+def test_meme_empreinte_jamais_egale_sur_une_forme_inconnue(valeur):
+    assert not paperless.meme_empreinte(PDF, valeur)
+    assert paperless.empreinte_comme(PDF, valeur) is None
+
+
+def test_empreinte_comme_suit_la_forme_de_paperless():
+    assert paperless.empreinte_comme(PDF, paperless.md5(b"autre")) == paperless.md5(PDF)
+    assert paperless.empreinte_comme(PDF, "sha256:" + paperless.sha256(b"autre")) == paperless.sha256(PDF)
+
+
+@pytest.mark.parametrize("forme", ["md5", "sha256", "md5:", "sha256:"])
+def test_paperless_3_empreinte_rangee_par_toutes_les_formes(tmp_path, forme):
+    faux = FauxPaperless(delai_traitement=1, empreinte=forme)
+    faux.compte("jeton-gazette", 3)
+    deja = faux.ajouter_document("Un autre titre", proprietaire=3, octets=PDF)
+    c = client(faux)
+    f = file_(tmp_path, c)
+    f.ajouter(cle="a", source="s1", titre="Gazette — A — 01/01/2027")
+    f.tour()
+    e = f.element("a")
+    nue = paperless.sha256(PDF) if forme.startswith("sha256") else paperless.md5(PDF)
+    if ":" not in forme:                                    # le filtre prend ce que Paperless garde, sans préfixe ici
+        assert e["etat"] == "range" and e["document_id"] == deja and faux.envois == 0
+    assert e["md5"] == paperless.md5(PDF) and e["sha256"] == paperless.sha256(PDF)
+    assert paperless.meme_empreinte(PDF, c.empreinte_originale(deja))
+    assert paperless.empreinte_comme(PDF, c.empreinte_originale(deja)) == nue
+
+
+def test_chercher_octets_essaie_la_forme_vue_en_premier(faux):
+    faux.empreinte = "sha256"
+    deja = faux.ajouter_document("X", proprietaire=3, octets=PDF)
+    c = client(faux)
+    assert c.chercher_octets(PDF) == deja                   # MD5 puis SHA-256 au premier appel
+    c.empreinte_originale(deja)
+    appels = []
+    transport = c.chercher_empreinte
+    c.chercher_empreinte = lambda v: (appels.append(len(v)), transport(v))[1]
+    assert c.chercher_octets(PDF) == deja and appels == [64]  # la forme vue (64) d'abord, une seule requête
+    assert c.chercher_octets(b"inconnu") is None
+
+
+def test_ancien_enregistrement_avec_md5_seul_retrouve_par_empreinte(faux, tmp_path):
+    deja = faux.ajouter_document("Titre changé", proprietaire=3, octets=PDF)
+    f = file_(tmp_path, client(faux))
+    f.ajouter(cle="a", source="s1", titre="Gazette — A — 01/01/2027")
+    f._modifier("a", etat="a_verifier", md5=paperless.md5(PDF), prochain_essai=0)
+    f.tour()
+    assert f.element("a")["etat"] == "range" and f.element("a")["document_id"] == deja and faux.envois == 0
