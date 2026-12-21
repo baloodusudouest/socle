@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.17.7 — 21 décembre 2026 (bouton en attente qui dit pourquoi)
+- **Bouton en attente qui dit pourquoi** : `Button` reçoit `pourquoi` ; en `attente`, un clic affiche la phrase sous le bouton (role="status") au lieu d'être avalé en silence ; elle s'efface quand le bouton est prêt (repris de l'Anneau 0.26.0). Jamais essayé sur la vraie installation.
+
 ## 0.17.6 — 21 décembre 2026 (annulation de la ligne vue, geste coupé en lecture seule, empreinte préfixée)
 - **Journal** (`app/journal.py`, `Journal.svelte`) : `POST /api/journal/{id}/annuler` accepte un corps facultatif `{"le", "phrase"}` (la date et la phrase de la ligne telles que l'écran les montrait) ; si la ligne de ce numéro n'est plus celle-là (`journal.db` restauré en arrière, onglet resté ouvert), refus 409 « Cette ligne a changé, recharge le Journal. », rien n'est touché. Sans corps, l'appel reste accepté (applis pas encore rediffusées). L'écran envoie les deux champs.
 - **Fiche Connexion** (`FicheService.svelte`) : en lecture seule, plus de bouton plein grisé (interdit par la charte) : une phrase « Lecture seule : ce geste est coupé. ». Le blocage pendant un envoi reste.
