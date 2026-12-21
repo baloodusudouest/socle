@@ -634,7 +634,7 @@ def test_un_seul_bouton_plein_par_bloc_et_hauteur_commune(navigateur, adresse, t
         const sortie = []
         for (const bloc of document.querySelectorAll('section')) {
           const n = [...bloc.querySelectorAll('[data-slot=button]')].filter((b) =>
-            b.closest('section') === bloc && getComputedStyle(b).backgroundColor === primaire).length
+            b.closest('section') === bloc && !b.hasAttribute('aria-pressed') && getComputedStyle(b).backgroundColor === primaire).length   // 0.17.9 : un bouton à bascule choisi est un état, pas un geste
           if (n > 1) sortie.push((bloc.getAttribute('aria-label') || bloc.querySelector('h2')?.textContent || '?') + ' : ' + n)
         }
         return sortie
@@ -987,5 +987,88 @@ def test_bascule_du_rail_a_900_px_et_adresse_inconnue(navigateur, adresse):
     page.goto(adresse + "/#/nimportequoi")
     page.get_by_role("heading", level=1, name="Synthèse").wait_for()
     assert page.evaluate("location.hash") == "#/synthese"
+    assert erreurs == []
+    page.close()
+
+
+# ---------------------------------------------------------------- 0.17.9 : boutons à bascule (aria-pressed)
+
+_RVB = """(couleur) => { const c = document.createElement('canvas'); c.width = c.height = 1
+    const x = c.getContext('2d', {colorSpace: 'srgb'}); x.clearRect(0, 0, 1, 1); x.fillStyle = couleur; x.fillRect(0, 0, 1, 1)
+    return [...x.getImageData(0, 0, 1, 1).data] }"""
+
+
+def _lum(c):
+    def f(v):
+        v /= 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2])
+
+
+def _contraste(a, b):
+    la, lb = sorted((_lum(a), _lum(b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+@pytest.mark.parametrize("taille", ["pc", "iphone"])
+def test_boutons_a_bascule_choisi_pas_choisi_et_propre(navigateur, adresse, taille):
+    page, erreurs = ouvrir(navigateur, adresse, taille, "composants")
+    tuile = tuile_nommee(page, "Boutons à bascule")
+    favoris = tuile.get_by_role("button", name="Favoris", exact=True)
+    alcool = tuile.get_by_role("button", name="Sans alcool", exact=True)
+    propre = tuile.get_by_role("button", name="Style propre", exact=True)
+    favoris.wait_for()
+    assert favoris.get_attribute("aria-pressed") == "true" and alcool.get_attribute("aria-pressed") == "false"
+
+    def rvb(couleur):
+        return page.evaluate(_RVB, couleur)
+
+    def lire(b):
+        return page.evaluate("""(b) => { const s = getComputedStyle(b); const r = document.documentElement
+            return {fond: s.backgroundColor, texte: s.color, bord: s.borderTopColor, largeur: s.borderTopWidth,
+                    app: getComputedStyle(r).getPropertyValue('--app'), appTexte: getComputedStyle(r).getPropertyValue('--app-texte'),
+                    contraste: getComputedStyle(r).getPropertyValue('--app-contraste')} }""", b.element_handle())
+
+    page.mouse.move(0, 0)
+    c, p = lire(favoris), lire(alcool)
+    app, app_texte, contraste = rvb(c["app"]), rvb(c["appTexte"]), rvb(c["contraste"])
+    # choisi : fond plein --app, texte --app-contraste, pourtour --app
+    assert rvb(c["fond"]) == app and rvb(c["bord"]) == app and rvb(c["texte"]) == contraste
+    assert _contraste(rvb(c["texte"]), rvb(c["fond"])) >= 4.5
+    # pas choisi : fond transparent, pourtour --app, texte --app-texte, contraste sur la carte >= 4,5
+    assert rvb(p["fond"])[3] == 0 and rvb(p["bord"]) == app and rvb(p["texte"]) == app_texte and p["largeur"] == "1px"
+    carte = rvb("#1f1c19")
+    assert _contraste(rvb(p["texte"]), carte) >= 4.5
+    # un clic inverse les deux états
+    alcool.click()
+    favoris.click()
+    page.mouse.move(0, 0)
+    page.wait_for_timeout(500)                                               # fin de la transition
+    assert alcool.get_attribute("aria-pressed") == "true" and rvb(lire(alcool)["fond"]) == app
+    assert rvb(lire(favoris)["fond"])[3] == 0 and rvb(lire(favoris)["texte"]) == app_texte
+    # survol et focus visibles, dans les deux états
+    if taille == "pc":
+        for b in (alcool, favoris):
+            avant = lire(b)["fond"]
+            b.hover()
+            page.wait_for_timeout(500)
+            assert lire(b)["fond"] != avant, "le survol ne se voit pas"
+            page.mouse.move(0, 0)
+            page.wait_for_timeout(500)
+    for b in (alcool, favoris):
+        page.keyboard.press("Tab")
+    b = alcool
+    b.focus()
+    page.keyboard.press("Shift+Tab")
+    page.keyboard.press("Tab")
+    assert page.evaluate("(b) => getComputedStyle(b).boxShadow", b.element_handle()) != "none"
+    # le style propre est gardé : ni fond --app, ni texte --app-contraste
+    q = lire(propre)
+    assert propre.get_attribute("aria-pressed") == "true"
+    assert rvb(q["fond"]) != app and rvb(q["texte"]) != contraste
+    # un bouton sans aria-pressed ne change pas : pourtour --app, fond propre à sa variante
+    autre = page.get_by_role("button", name="Vérifier", exact=True)
+    assert autre.get_attribute("aria-pressed") is None
+    assert rvb(lire(autre)["bord"]) == app
     assert erreurs == []
     page.close()

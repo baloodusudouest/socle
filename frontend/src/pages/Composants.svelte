@@ -20,6 +20,9 @@
   import Send from '@lucide/svelte/icons/send'
 
   let avancement = $state(40)
+  // 0.17.9 : boutons à bascule (`aria-pressed`)
+  let favoris = $state(true)
+  let sansAlcool = $state(false)
   // 0.15.0 : Repliable (toute liste dans un bloc qu'on replie ; replié au-delà de 5 éléments).
   const longue = Array.from({ length: 12 }, (_, i) => `Papier n° ${i + 1}`)
   const courte = ['Avis 2025', 'Déclaration 2025']
@@ -186,5 +189,14 @@
     <p>Texte courant, 15 px (--text-courant), pour les fiches et les listes.</p>
     <p class="text-secondaire text-muted-foreground">Texte secondaire, 14 px (--text-secondaire), pour les précisions.</p>
     <p class="etiquette">Étiquette de tuile</p>
+  </Tuile>
+
+  <Tuile etiquette="Boutons à bascule">
+    <div class="flex flex-wrap gap-2">
+      <Button variant="outline" aria-pressed={favoris} onclick={() => (favoris = !favoris)}>Favoris</Button>
+      <Button variant="outline" aria-pressed={sansAlcool} onclick={() => (sansAlcool = !sansAlcool)}>Sans alcool</Button>
+      <Button variant="outline" aria-pressed={true} data-selection="propre" class="aria-pressed:bg-secondary aria-pressed:text-foreground">Style propre</Button>
+    </div>
+    <p class="text-secondaire text-muted-foreground">Choisi : fond plein de la couleur de l'appli, texte sombre. Pas choisi : fond sombre, pourtour et texte de la couleur de l'appli. Une appli qui garde son propre style le dit avec <code>data-selection="propre"</code>.</p>
   </Tuile>
 </div>
