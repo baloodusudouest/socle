@@ -30,6 +30,7 @@ Routes (session de l'appli) :
     GET  /api/journal?page=1&origine=ecran|automatique|externe
          -> {"lignes": [{id, le, phrase, origine, service, annulable, annulee, geste, detail}], "total", "page", "pages"}
     POST /api/journal/{id}/annuler           -> {"ok": true, "id", "nouvelle"}            (404 inconnue, 409 refus)
+                                                corps facultatif {"le", "phrase"} : la ligne vue à l'écran ; 409 si changée
     POST /api/journal/geste/{geste}/annuler  -> {"ok": true, "geste", "annulees", "refusees": [phrases]}
 
 UN SEUL WORKER UVICORN (comme maison.py) : le verrou d'annulation vit en mémoire du processus.
@@ -49,7 +50,7 @@ from . import maison
 
 MAX_ID = 2**62                # au-delà : aucune ligne (SQLite refuse les entiers plus grands)
 MAX_PAGE = 100_000
-VERSION_SOCLE = "0.17.5"      # version du socle d'où vient ce fichier ; écrite par tools/diffuser_maison.py
+VERSION_SOCLE = "0.17.6"      # version du socle d'où vient ce fichier ; écrite par tools/diffuser_maison.py
 ORIGINES = ("ecran", "automatique", "externe")
 PAR_PAGE = 50
 JOURS_CONSERVES = 400         # une ligne plus vieille est purgée chaque nuit
@@ -289,14 +290,19 @@ class Journal:
         return self._inserer(c, "annulation", f"Annulé : {r['phrase']}", "ecran", r["service"], None, None, geste,
                              False, None)
 
-    def annuler(self, id: int) -> dict:   # noqa: A002
+    def annuler(self, id: int, le: str | None = None, phrase: str | None = None) -> dict:   # noqa: A002
         """Défait une ligne. LigneInconnue (404) ; PlusAnnulable (409) avec la phrase à montrer ; LectureSeule si l'appli
-        est en lecture seule (voir `monter`). Rend {"id", "nouvelle"} (le numéro de la ligne « Annulé : … »)."""
+        est en lecture seule (voir `monter`). Rend {"id", "nouvelle"} (le numéro de la ligne « Annulé : … »).
+        0.17.6 : `le` et `phrase` (la date et la phrase de la ligne telles que l'écran les montrait) sont facultatifs
+        pour rester compatible avec les applis pas encore rediffusées ; s'ils sont donnés et ne correspondent plus à la
+        ligne de ce numéro (base restaurée en arrière, onglet resté ouvert), rien n'est touché : PlusAnnulable."""
         with self._verrou_annulation:
             with self._connexion() as c:
                 r = c.execute("SELECT * FROM lignes WHERE id = ?", (int(id),)).fetchone() if 0 < int(id) < MAX_ID else None
             if r is None:
                 raise LigneInconnue("Ligne inconnue.")
+            if (le is not None and str(le) != r["le"]) or (phrase is not None and str(phrase) != r["phrase"]):
+                raise PlusAnnulable("Cette ligne a changé, recharge le Journal.")
             self._defaire(r)
             with self._transaction() as c:
                 nouvelle = self._marquer_annulee(c, r)
@@ -477,8 +483,15 @@ def monter(app, session_ok, exiger_ecriture, journal: Journal | None = None) -> 
         return agir(request, lambda j: {"ok": True, **j.annuler_geste(geste)})
 
     @routeur.post("/api/journal/{id}/annuler")
-    def annuler(id: int, request: Request):   # noqa: A002
-        return agir(request, lambda j: {"ok": True, **j.annuler(id)})
+    async def annuler(id: int, request: Request):   # noqa: A002
+        try:                                         # 0.17.6 : corps facultatif {"le", "phrase"} (l'ancien écran n'en envoie pas)
+            corps = await request.json()
+        except Exception:                            # noqa: BLE001 — corps vide ou illisible = appel ancien
+            corps = None
+        corps = corps if isinstance(corps, dict) else {}
+        le = corps.get("le") if isinstance(corps.get("le"), str) else None
+        phrase = corps.get("phrase") if isinstance(corps.get("phrase"), str) else None
+        return agir(request, lambda j: {"ok": True, **j.annuler(id, le, phrase)})
 
     app.include_router(routeur)
-# empreinte: b6fb5fe1a0f7518e
+# empreinte: 8d85d35da6d27238

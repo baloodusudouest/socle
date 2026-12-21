@@ -37,7 +37,7 @@ from pathlib import Path
 
 log = logging.getLogger("maison.paperless")
 
-VERSION_SOCLE = "0.17.5"      # version du socle d'où vient ce fichier ; écrite par tools/diffuser_maison.py
+VERSION_SOCLE = "0.17.6"      # version du socle d'où vient ce fichier ; écrite par tools/diffuser_maison.py
 VERSION = VERSION_SOCLE       # ancien nom, gardé
 VERSION_API = 10              # relevée par la sonde du 21/11/2026 (Paperless-ngx 3.5.1)
 DELAI_S = 10.0                # délai d'une requête
@@ -238,6 +238,7 @@ class Paperless:
         self._cache: dict[str, tuple[float, dict]] = {}
         self.version_vue: str | None = None
         self._forme_vue: str | None = None          # 0.17.5 : « md5 » ou « sha256 », vu dans une réponse de Paperless
+        self._prefixe_vu: bool | None = None        # 0.17.6 : l'empreinte vue portait-elle « md5: » / « sha256: » ? None : pas vue
 
     # ---------------------------------------------------------------- état
     @property
@@ -369,12 +370,20 @@ class Paperless:
 
     def chercher_octets(self, octets: bytes) -> int | None:
         """0.17.5 : le document dont l'original est ce fichier, cherché par la forme que Paperless garde : celle déjà
-        vue sur ce compte d'abord (`empreinte_originale`), l'autre ensuite (MD5 puis SHA-256 au premier appel)."""
-        ordre = [sha256, md5] if self._forme_vue == "sha256" else [md5, sha256]
-        for calcul in ordre:
-            doc = self.chercher_empreinte(calcul(octets))
-            if doc:
-                return doc
+        vue sur ce compte d'abord (`empreinte_originale`), l'autre ensuite (MD5 puis SHA-256 au premier appel).
+        0.17.6 : la valeur gardée peut porter un préfixe (« sha256:… ») et le filtre `checksum__iexact` compare la valeur
+        telle quelle : si `empreinte_originale` a vu un préfixe, on cherche avec le même préfixe ; s'il a vu une valeur
+        nue, nue ; sans rien vu, nue d'abord, préfixée ensuite (jusqu'à quatre requêtes, au premier appel seulement)."""
+        algos = [("sha256", sha256), ("md5", md5)] if self._forme_vue == "sha256" else [("md5", md5), ("sha256", sha256)]
+        if self._prefixe_vu is None:
+            formes = [False, True]
+        else:
+            formes = [self._prefixe_vu]
+        for prefixe in formes:
+            for nom, calcul in algos:
+                doc = self.chercher_empreinte((nom + ":" if prefixe else "") + calcul(octets))
+                if doc:
+                    return doc
         return None
 
     def empreinte_originale(self, doc_id: int) -> str | None:
@@ -385,6 +394,7 @@ class Paperless:
         f = forme_empreinte(valeur)
         if f:
             self._forme_vue = f[0]
+            self._prefixe_vu = bool(_PREFIXE_EMPREINTE.match((valeur or "").strip()))
         return valeur
 
     def droits(self) -> set[str]:
@@ -710,4 +720,4 @@ def declarer_service(services, client: Paperless, file: FileEnvois | None, *, li
                      reglage=reglage,
                      derniere_ecriture=(lambda: file.resume()["dernier_range"]) if file is not None else None)
     return services
-# empreinte: e6c05da2e675f41f
+# empreinte: a19a452fe8e140e3

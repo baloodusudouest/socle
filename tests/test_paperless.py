@@ -490,3 +490,30 @@ def test_ancien_enregistrement_avec_md5_seul_retrouve_par_empreinte(faux, tmp_pa
     f._modifier("a", etat="a_verifier", md5=paperless.md5(PDF), prochain_essai=0)
     f.tour()
     assert f.element("a")["etat"] == "range" and f.element("a")["document_id"] == deja and faux.envois == 0
+
+
+# ---------------------------------------------------------------- 0.17.6 : empreinte gardée avec un préfixe
+
+@pytest.mark.parametrize("forme", ["md5", "sha256", "md5:", "sha256:"])
+def test_chercher_octets_trouve_les_quatre_formes_sans_rien_vu(forme):
+    faux = FauxPaperless(delai_traitement=1, empreinte=forme)
+    faux.compte("jeton-gazette", 3)
+    deja = faux.ajouter_document("X", proprietaire=3, octets=PDF)
+    c = client(faux)
+    assert c.chercher_octets(PDF) == deja                   # nue d'abord, préfixée ensuite
+    assert c.chercher_octets(b"inconnu") is None
+
+
+@pytest.mark.parametrize("forme", ["md5", "sha256", "md5:", "sha256:"])
+def test_chercher_octets_reprend_le_prefixe_vu(forme):
+    faux = FauxPaperless(delai_traitement=1, empreinte=forme)
+    faux.compte("jeton-gazette", 3)
+    deja = faux.ajouter_document("X", proprietaire=3, octets=PDF)
+    c = client(faux)
+    c.empreinte_originale(deja)
+    demandes = []
+    transport = c.chercher_empreinte
+    c.chercher_empreinte = lambda v: (demandes.append(v), transport(v))[1]
+    assert c.chercher_octets(PDF) == deja
+    assert len(demandes) == 1                               # forme et préfixe vus : une seule requête
+    assert (":" in demandes[0]) == forme.endswith(":")

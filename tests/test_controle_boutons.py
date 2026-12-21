@@ -83,3 +83,11 @@ def test_un_bouton_nu_range_dans_ui_n_est_plus_permis_sauf_exception_avec_raison
     (tmp_path / "tools" / "boutons_nus_permis.txt").write_text(
         "lib/components/ui/bouton-nu/bouton-nu.svelte  # vue plein écran des invités\n", encoding="utf-8")
     assert cb.controler(tmp_path) == []
+
+
+def test_fiche_connexion_en_lecture_seule_n_a_pas_de_bouton_grise():
+    """0.17.6 : en lecture seule, le geste n'est pas un bouton plein grisé et durable (charte § 12) : une phrase."""
+    texte = (RACINE / "frontend" / "src" / "lib" / "services" / "FicheService.svelte").read_text(encoding="utf-8")
+    assert not any("disabled" in l and "lectureSeule" in l for l in texte.splitlines())
+    assert "Lecture seule : ce geste est coupé." in texte
+    assert "{#if lectureSeule}" in texte

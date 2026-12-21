@@ -514,7 +514,7 @@ def _lignes():
 
 @pytest.mark.parametrize("taille", TAILLES)
 def test_journal_lire_filtrer_annuler(navigateur, adresse, taille):
-    demandes, annulations = [], []
+    demandes, annulations, corps = [], [], []
 
     def journal(req):
         demandes.append(req.url)
@@ -524,6 +524,7 @@ def test_journal_lire_filtrer_annuler(navigateur, adresse, taille):
 
     def annuler(req):
         annulations.append(req.url)
+        corps.append(req.post_data or "")
         return 409, {"detail": "Le message d'accueil a changé depuis : il ne peut plus être annulé."}
 
     page, erreurs = ouvrir(navigateur, adresse, taille, "reglages", tolere=("status of 409",),   # refus voulu
@@ -547,6 +548,7 @@ def test_journal_lire_filtrer_annuler(navigateur, adresse, taille):
     bloc.get_by_role("button", name="Annuler", exact=True).first.click()
     bloc.get_by_text("a changé depuis").first.wait_for()
     assert len(annulations) == 1 and annulations[0].endswith("/api/journal/1/annuler")
+    assert '"le"' in corps[0] and '"phrase"' in corps[0]                  # 0.17.6 : la ligne vue part avec le numéro
     bloc.get_by_role("button", name="Automatique", exact=True).click()
     bloc.locator("button[aria-pressed=true]", has_text="Automatique").wait_for()
     assert any("origine=automatique" in u for u in demandes)

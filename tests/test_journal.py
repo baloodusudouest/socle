@@ -498,3 +498,36 @@ def test_geste_annulables_compte_tout_le_geste_hors_page(tmp_path):
     assert comptes["Seule"] == 0
     assert comptes["Ligne fixe"] == 3
     assert j.ligne(page["lignes"][1]["id"])["geste_annulables"] == page["lignes"][1]["geste_annulables"]
+
+
+# ---------------------------------------------------------------- 0.17.6 : annuler la ligne vue, pas seulement le numéro
+
+def test_annuler_refuse_une_ligne_qui_n_est_plus_celle_de_l_ecran(j):
+    app = Valeurs(j)
+    app.v["a"] = 2
+    n = j.ecrire("valeur", "Valeur a changée", "ecran", avant={"a": 1}, apres={"a": 2}, annulable=True)
+    vue = j.ligne(n)
+    with pytest.raises(PlusAnnulable, match="a changé, recharge le Journal"):
+        j.annuler(n, le="2026-01-01T00:00:00+01:00", phrase=vue["phrase"])      # base restaurée : autre date
+    with pytest.raises(PlusAnnulable, match="a changé, recharge le Journal"):
+        j.annuler(n, le=vue["le"], phrase="Une tout autre phrase")             # autre phrase
+    assert app.v["a"] == 2 and j.ligne(n)["annulee"] is False                  # rien touché
+    assert j.annuler(n, le=vue["le"], phrase=vue["phrase"])["id"] == n         # la bonne ligne passe
+    assert app.v["a"] == 1
+
+
+def test_route_annuler_verifie_la_ligne_vue_et_reste_compatible(client):
+    client.put("/api/reglages", json={"message_accueil": "Bonjour"})
+    ligne = client.get("/api/journal").json()["lignes"][0]
+    r = client.post(f"/api/journal/{ligne['id']}/annuler", json={"le": "2020-01-01T00:00:00+01:00", "phrase": ligne["phrase"]})
+    assert r.status_code == 409 and "recharge le Journal" in r.json()["detail"]
+    assert client.get("/api/reglages").json()["reglages"]["message_accueil"] == "Bonjour"      # rien touché
+    r = client.post(f"/api/journal/{ligne['id']}/annuler", json={"le": ligne["le"], "phrase": ligne["phrase"]})
+    assert r.status_code == 200
+    assert client.get("/api/reglages").json()["reglages"]["message_accueil"] == ""
+
+
+def test_route_annuler_sans_corps_reste_acceptee(client):
+    client.put("/api/reglages", json={"message_accueil": "Bonjour"})
+    n = client.get("/api/journal").json()["lignes"][0]["id"]
+    assert client.post(f"/api/journal/{n}/annuler").status_code == 200          # appli pas encore rediffusée

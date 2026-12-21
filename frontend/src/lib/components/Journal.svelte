@@ -71,7 +71,7 @@
   async function annuler(ligne) {
     enCours = { ...enCours, [ligne.id]: true }
     try {
-      await api.post(`/api/journal/${encodeURIComponent(ligne.id)}/annuler`)
+      await api.post(`/api/journal/${encodeURIComponent(ligne.id)}/annuler`, { le: ligne.le, phrase: ligne.phrase })
       messages = { ...messages, [ligne.id]: 'Annulé.' }
       await lire()
       onchange()

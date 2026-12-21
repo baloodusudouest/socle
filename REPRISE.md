@@ -2,6 +2,8 @@
 
 Fichier à lire en premier dans une nouvelle session, et à mettre à jour à chaque fin de session, dans le même commit que le code.
 
+## État (21/12/2026) — 0.17.6 : annulation du Journal vérifiée sur la ligne vue (`le` + `phrase`, 409 si changée, compatible sans corps), fiche Connexion sans bouton grisé en lecture seule, `chercher_octets` avec le préfixe d'empreinte vu. À rediffuser (`journal.py`, `paperless.py`, `Journal.svelte`, `FicheService.svelte`). Jamais essayé sur la vraie installation.
+
 ## État (21/12/2026) — 0.17.5 : empreinte Paperless MD5 ou SHA-256 (`meme_empreinte`, `empreinte_comme`, `chercher_octets` ; enregistrements `md5` + `sha256`) et rail iPhone à 9 entrées (repris de Bastide). À rediffuser : `python tools/diffuser_maison.py --paperless <appli>` (Gazette, Dîme : Dîme a sa propre `meme_empreinte` à remplacer par celle du socle), Rail.svelte dans les applis qui ont 7 entrées ou plus. Ouvert : empreinte préfixée côté Paperless non cherchable par le filtre. Jamais essayé sur la vraie installation.
 
 ## État (20/12/2026) — 0.17.3 : `Button variant="link"` sans pourtour (recopié dans les applis déjà passées). Jamais essayé sur la vraie installation.
