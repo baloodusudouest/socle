@@ -6,7 +6,7 @@ Fichier à lire en premier dans une nouvelle session, et à mettre à jour à ch
 
 ## État (20/12/2026) — 0.17.3 : `Button variant="link"` sans pourtour (recopié dans les applis déjà passées). Jamais essayé sur la vraie installation.
 
-## État (20/12/2026) — 0.17.2 : contrôle des boutons limité à `ui/button/` + exceptions avec raison (`tools/boutons_nus_permis.txt`) ; `journal.db` dans la copie de nuit. Applis déjà passées (Projectionniste, Gazette, Chambre noire) : recopier maison.py et le contrôle à leur prochaine version. Ouvert : `est_prive` ne connaît pas les `hotes_prives` de l'Anneau (jbe47.fr), réglage encore « à vérifier » dans le coffre. Jamais essayé sur la vraie installation.
+## État (20/12/2026) — 0.17.2 : contrôle des boutons limité à `ui/button/` + exceptions avec raison (`tools/boutons_nus_permis.txt`) ; `journal.db` dans la copie de nuit. Applis déjà passées (Projectionniste, Gazette, Chambre noire) : recopier maison.py et le contrôle à leur prochaine version. Ouvert : `est_prive` ne connaît pas les `hotes_prives` de l'Anneau, réglage encore « à vérifier » dans le coffre. Jamais essayé sur la vraie installation.
 
 ## État (20/12/2026) — 0.17.1 : contrat 3 complété (fiche « source importée » : `genre="source"`, `contenu`, `importe_le`, états `importe`/`vide`, jamais d'essai ; `reglages_lien` publiés par leur nom seulement). Lu par l'Anneau 0.25.0. Jamais essayé sur la vraie installation.
 
