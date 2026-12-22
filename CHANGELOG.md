@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.18.0 — 22 décembre 2026 (fiche « En attente », annuler qui efface, heures de copie réservées)
+- **Fiches Connexion** : nouvel état `attente` (voyant gris, « En attente », jamais rouge, une phrase dit quoi) pour une fiche que l'autre appli vient lire ou qui attend une donnée d'une autre. `Services.ajouter(…, attente=phrase ou fonction)`. Contrat 3 inchangé : un Anneau pas à jour le montre « Relié », en gris, avec la phrase.
+- **Journal** : `ecrire(…, maintenir=True)` quand annuler la ligne efface une donnée ; « Annuler » (et « Annuler les N lignes » d'un geste qui en contient une) devient alors un appui maintenu. La colonne est ajoutée aux bases existantes au démarrage.
+- **BoutonMaintenu** : un appui maintenu commencé juste après un clic court ne repasse plus en « Valider » une fois confirmé (le geste pouvait être confirmé deux fois).
+- **Copie de nuit** : `HEURES_COPIE` réserve une heure à chaque appli, de 00:50 à 02:55 (grille dans `docs/format.md` § 8) ; les heures existantes ne bougent pas. `maison.heure_copie` calcule un repli pour une appli inconnue (avant : erreur au démarrage).
+- À recopier dans les applis : `maison.py`, `services/`, `journal.py`, `Journal.svelte`, `BoutonMaintenu.svelte`. Jamais essayé sur la vraie installation.
+
 ## 0.17.9 — 21 décembre 2026 (règle commune des boutons à bascule)
 - **Remarque du propriétaire** (21/12/2026, pour toutes les applis) : un bouton qu'on active et désactive doit se lire d'un coup d'œil. **Choisi** (`aria-pressed="true"`) : fond plein de la couleur de l'appli (`--app`), texte et icône sombres (`--app-contraste`), pourtour de la même couleur. **Pas choisi** (`aria-pressed="false"`) : fond sombre (transparent), pourtour `--app`, texte et icône `--app-texte` (4,5:1 sur la carte). Survol et focus visibles dans les deux états ; un bouton sans `aria-pressed` ne change pas.
 - `Button` (`lib/components/ui/button/button.svelte`) porte la règle. Sortie explicite pour une appli qui garde son propre style de sélection : `data-selection="propre"` sur le bouton (les classes du socle ne s'appliquent alors pas ; les règles de l'appli, même en `@layer components`, restent seules). Sans cette sortie, la règle du socle l'emporte sur les utilitaires `aria-pressed:` écrits dans l'appli (sélecteur plus précis) : les retirer.

@@ -192,11 +192,35 @@ Le middleware de session ne garde que `/api/…` : `/externe/…` vérifie son j
 1. Nouvelle image **avec la stack actuelle** : au premier démarrage, chaque réglage est repris de son ancienne variable. Vérifier l'écran Réglages.
 2. Nouvelle stack **sans les anciennes lignes** de réglage. Retirer une ligne avant le premier démarrage ferait perdre sa valeur (le réglage prendrait sa valeur par défaut).
 
+### Heures de la copie de nuit (0.18.0)
+
+`maison.planifier_copie` copie les bases de chaque appli à **son** heure de Paris (`maison.HEURES_COPIE`), pour qu'elles ne copient pas toutes en même temps. Une nouvelle appli y inscrit la sienne (multiple de 5 minutes, libre) et n'écrit aucune heure chez elle. Absente de la grille, elle reçoit une heure calculée sur son nom (`maison.heure_copie`), entre 01:01 et 02:59, jamais un multiple de 5.
+
+| Heure | Ce qui tourne |
+|---|---|
+| 00:30 | export de Paperless (tâche DSM) |
+| 00:50 | Racines |
+| 01:00 à 02:20, toutes les 10 min | carnet, Gazette, Douze points, Sillage, Millésime, Transhumance, Chambre noire, Comptoir, Scriptorium |
+| 02:25 | Dîme |
+| 02:30 | l'Anneau (et l'export de l'arbre par Racines) |
+| 02:35 | Projectionniste |
+| 02:40 | Kit d'urgence |
+| 02:45 | Registre |
+| 02:50 | Bastide |
+| 02:55 | Bac à sable |
+| 03:00 | nuit de carnet, calcul de Bobine |
+| 03:10 | purge des Journaux |
+| 03:30 | collecte des sauvegardes par l'Anneau |
+| 05:00 | Watchtower |
+
+L'heure d'Hyper Backup n'est écrite nulle part : à relever ; une copie faite après son passage ne part que la nuit suivante.
+
 ## 9. Fiches « Connexion » (20/11/2026, contrat 3 ; revu en 0.17.0)
 
 Choix du 20/11/2026 (dossier et conseil « fiches Connexion ») : le même écran dans toutes les applis, au format de Douze points 1.8.0.
 
-- **Forme** : une fiche par service extérieur : point et état en mots (Répond, Ne répond pas, Relié, Pas relié), **Ce qui est lu**, **Ce qui est écrit**, « Pour le relier, dans la stack » s'il n'est pas relié, âge du dernier essai. **De 1 à 3 services : fiches dépliées ; à partir de 4 : tuiles à voyant, la fiche s'ouvre dessous au toucher.** Gestes : **Vérifier** (ne teste que ce service, essai léger sans écriture ni coût) et au plus un geste qui écrit (Synchroniser, Envoyer…).
+- **Forme** : une fiche par service extérieur : point et état en mots (Répond, Ne répond pas, Relié, Pas relié, En attente), **Ce qui est lu**, **Ce qui est écrit**, « Pour le relier, dans la stack » s'il n'est pas relié, âge du dernier essai. **De 1 à 3 services : fiches dépliées ; à partir de 4 : tuiles à voyant, la fiche s'ouvre dessous au toucher.** Gestes : **Vérifier** (ne teste que ce service, essai léger sans écriture ni coût) et au plus un geste qui écrit (Synchroniser, Envoyer…).
+- **En attente** (0.18.0, état `attente`) : rien n'est en panne, l'appli attend l'autre (c'est elle qui vient lire, ou elle n'a pas encore publié une donnée : Bastide attend les taux de Dîme). Voyant **gris**, mot **« En attente »**, **jamais rouge**, et **une phrase dit quoi** (dans `detail`). Côté serveur : `ajouter(…, attente=phrase ou fonction rendant une phrase ou None)`. Elle l'emporte sur le résultat de l'essai : rendre None dès qu'il n'y a plus rien à attendre, ou quand une panne doit se voir. Sans effet sur un service pas relié. Contrat 3 inchangé ; un Anneau qui ne connaît pas l'état le montre « Relié », en gris, avec la phrase.
 - **Un service = une fiche** (0.17.0) : jamais deux fiches pour le même service (constats du 20/12/2026 : quatre fiches Immich dans Chambre noire, Connexion et Outils en double dans carnet). Les différentes clés ou parties d'un service (visages, clé de Migrer, reconnaissance) sont des sections de sa fiche.
 - **Réglages du lien** (0.17.0) : la fiche porte les réglages propres à ce lien (§ 8) : noms d'albums et de tags, webhook (jamais renvoyé, § 3.9), envois et renvois, avec un « Enregistrer » sur la fiche ; l'interrupteur de nuit du service reste dans le bloc « La nuit » de Réglages. Côté serveur, paramètre `reglages_lien=` (le mot `reglage` désigne déjà la variable de la stack).
 - **Source importée** (0.17.0) : un fichier importé n'est pas un service qui répond (Banque d'inspiration et Top 5 culturel de Gazette, Sources officielles de Dîme, Import et réseaux de carnet). Sa fiche montre le **contenu** (nombre d'éléments, années couvertes), la **date** de l'import, les gestes **Importer** ou **Mettre à jour**, **Exporter**, et **Supprimer** maintenu (§ 12) ; jamais « Vérifier ».
@@ -227,7 +251,7 @@ Revue des écrans de toutes les applis avec Julien : une même tâche se fait de
 
 | Usage | Règle |
 |---|---|
-| **Journal** | Un seul historique par appli, nommé **« Journal »**, dans Réglages, servi par le module commun **`app/journal.py`** (signé, livré dans le socle avant toute recopie). Chaque ligne garde la **valeur d'avant et d'après**, son **origine** (geste à l'écran, tâche automatique, autre appli ou Home Assistant par jeton) et, pour un lot de nuit, le **geste qui la regroupe**. **« Annuler »** sur chaque ligne ou chaque geste qui peut s'annuler, **seulement si la valeur n'a pas changé depuis** (sinon refus expliqué). En lecture seule, l'annulation d'un réglage reste permise (§ 8) ; celle d'une écriture chez un service est refusée par son annuleur. Filtre par origine ; pas de « Fait par toi » (le mot de passe est commun à plusieurs personnes de la maison). Pages de 50 lignes, durée de conservation réglée par l'appli. Y vont : les écritures chez les services, les écritures faites seules la nuit, les exports, les acceptations d'avertissement, les restaurations, les suppressions. Le détail technique d'une ligne est dans un « Détail » replié. **Migration sans perte** : chaque appli reprend son ancien historique (carnet « Écritures », Racines « Gestes », Registre, Projectionniste…) et marque « non annulable » ce qui ne peut plus l'être. Aucun autre écran ne s'appelle « Journal » : Gazette appelle ce qu'elle fabrique une **« publication »** |
+| **Journal** | Un seul historique par appli, nommé **« Journal »**, dans Réglages, servi par le module commun **`app/journal.py`** (signé, livré dans le socle avant toute recopie). Chaque ligne garde la **valeur d'avant et d'après**, son **origine** (geste à l'écran, tâche automatique, autre appli ou Home Assistant par jeton) et, pour un lot de nuit, le **geste qui la regroupe**. **« Annuler »** sur chaque ligne ou chaque geste qui peut s'annuler, **seulement si la valeur n'a pas changé depuis** (sinon refus expliqué). **Quand annuler efface une donnée** (la valeur n'existait pas avant : carnet, une date ajoutée dans iCloud), l'appli le dit à l'écriture (`journal.ecrire(…, maintenir=True)`) et « Annuler » devient un **appui maintenu** (`BoutonMaintenu`, § 12), y compris « Annuler les N lignes » d'un geste qui en contient une (0.18.0). En lecture seule, l'annulation d'un réglage reste permise (§ 8) ; celle d'une écriture chez un service est refusée par son annuleur. Filtre par origine ; pas de « Fait par toi » (le mot de passe est commun à plusieurs personnes de la maison). Pages de 50 lignes, durée de conservation réglée par l'appli. Y vont : les écritures chez les services, les écritures faites seules la nuit, les exports, les acceptations d'avertissement, les restaurations, les suppressions. Le détail technique d'une ligne est dans un « Détail » replié. **Migration sans perte** : chaque appli reprend son ancien historique (carnet « Écritures », Racines « Gestes », Registre, Projectionniste…) et marque « non annulable » ce qui ne peut plus l'être. Aucun autre écran ne s'appelle « Journal » : Gazette appelle ce qu'elle fabrique une **« publication »** |
 | **Dates** | **« 20 déc. 2026 »**, avec l'heure **« 20 déc. 2026, 11:06 »**, par deux fonctions communes et testées du socle (`dateCourte`, `dateHeure`), jamais par `Intl` appelé à la main. Le relatif (« il y a 15 s ») sert seulement à l'état d'un service ou d'une vérification de moins d'un jour. Jamais de date au format machine (`2026-12-05`) ni courte (`30/11/26`) à l'écran. Une durée de séjour se compte **en nuits** à l'écran ; ce que lisent Home Assistant et Gazette ne change pas sans avoir vérifié qui le lit |
 | **Noms des gestes** | **Vérifier** (tester un service), **Annuler** (défaire une écriture), **Enregistrer** (garder un réglage), **Ignorer** (écarter une question pour de bon), **Passer** (la remettre à plus tard), **Voir les sauvegardes** (restaurer). « Ouvrir dans <service> » pour aller dans une autre appli ou un service, avec l'icône de lien sortant, dans un nouvel onglet |
 | **Noms techniques** | **Jamais à l'écran** : ni nom de variable de la stack, ni identifiant (UUID, `calendar.…`, identifiant IMDb, empreinte, `emploi_domicile__jardinage`), ni message brut d'un outil. Une phrase en mots du quotidien à la place ; le détail technique va dans le « Détail » replié de la ligne du Journal. **Deux exceptions** : la fiche Connexion d'un service non relié dit quelle variable mettre dans la stack (« Pour le relier, dans la stack »), et le changelog peut nommer une variable |

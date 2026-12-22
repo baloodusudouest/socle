@@ -1072,3 +1072,71 @@ def test_boutons_a_bascule_choisi_pas_choisi_et_propre(navigateur, adresse, tail
     assert rvb(lire(autre)["bord"]) == app
     assert erreurs == []
     page.close()
+
+
+# ---------------------------------------------------------------- 0.18.0 : « En attente » et annuler qui efface
+
+@pytest.mark.parametrize("taille", ["pc", "iphone"])
+def test_connexion_fiche_en_attente_grise_avec_sa_phrase(navigateur, adresse, taille):
+    fiche = {"id": "dime", "nom": "Dîme", "genre": "maison", "cible": "dime", "etat": "attente", "lit": "Les taux.",
+             "ecrit": "Rien.", "reglage": None, "detail": "Aucun taux publié par Dîme pour l'instant.",
+             "verifie_le": None, "derniere_ecriture": None, "gestes": [], "guide": None, "contenu": None,
+             "importe_le": None, "reglages": []}
+    page, erreurs = ouvrir(navigateur, adresse, taille, "connexion", routes={
+        r"/api/maison/services$": (200, {"contrat": 3, "appli": "socle", "simule": False, "services": [fiche]})})
+    carte = page.locator("article", has=page.get_by_role("heading", name="Dîme"))
+    carte.get_by_text("En attente", exact=True).wait_for()
+    carte.get_by_text("Aucun taux publié par Dîme").wait_for()
+    couleurs = carte.evaluate("""a => { const voyant = a.querySelector('span[aria-hidden]')
+        const rouge = document.createElement('i'); rouge.className = 'text-destructive'; a.append(rouge)
+        const sortie = { classes: voyant.className, rouge: getComputedStyle(rouge).color,
+                         textes: [...a.querySelectorAll('span, p, dd')].map(e => getComputedStyle(e).color) }
+        rouge.remove(); return sortie }""")
+    assert "bg-muted-foreground" in couleurs["classes"] and "destructive" not in couleurs["classes"]
+    assert couleurs["rouge"] not in couleurs["textes"]
+    sans_debordement(page)
+    assert erreurs == []
+    page.close()
+
+
+def test_journal_annuler_qui_efface_demande_l_appui_maintenu(navigateur, adresse):
+    annulations = []
+    base = {"service": None, "geste": None, "detail": None, "annulee": False, "annulable": True, "geste_annulables": 0,
+            "origine": "ecran"}
+    lignes = [
+        {**base, "id": 1, "le": "2026-12-20T11:06:00+01:00", "phrase": "Date ajoutée", "maintenir": True},
+        {**base, "id": 2, "le": "2026-12-19T11:06:00+01:00", "phrase": "Date changée"},
+        {**base, "id": 3, "le": "2026-12-18T03:00:00+01:00", "phrase": "Date de nuit", "geste": "n1",
+         "geste_annulables": 2, "geste_maintenir": True},
+    ]
+
+    def noter(req):
+        annulations.append(req.url)
+        return 200, {"ok": True, "id": 1, "nouvelle": 9, "geste": "n1", "annulees": 2, "refusees": []}
+
+    page, erreurs = ouvrir(navigateur, adresse, "pc", "reglages", routes={
+        r"/api/journal(\?.*)?$": (200, {"lignes": lignes, "total": 3, "page": 1, "pages": 1}),
+        r"/api/journal/[^/]+/annuler$": noter, r"/api/journal/geste/[^/]+/annuler$": noter})
+    bloc = page.get_by_role("region", name="Journal")
+    bloc.get_by_text("Date ajoutée").wait_for()
+    boutons = bloc.get_by_role("button", name="Annuler", exact=True)
+    assert boutons.count() == 3
+    assert bloc.locator(".bm").count() == 2                              # la ligne 1 et « Annuler les 2 lignes »
+    maintenu = bloc.locator(".bm button").first
+    maintenu.click()                                                     # un clic court n'efface rien
+    page.wait_for_timeout(300)
+    assert annulations == []
+    maintenu.hover()
+    page.mouse.down()
+    page.wait_for_timeout(1800)
+    page.mouse.up()
+    bloc.get_by_text("Annulé.").wait_for()
+    assert len(annulations) == 1 and annulations[0].endswith("/api/journal/1/annuler")
+    page.wait_for_timeout(300)                                           # clic court puis appui aussitôt : pas de « Valider » après coup
+    assert bloc.get_by_role("button", name=re.compile("^Valider")).count() == 0
+    boutons.nth(1).click()                                               # la ligne ordinaire : un clic suffit
+    page.wait_for_timeout(300)
+    assert annulations[-1].endswith("/api/journal/2/annuler")
+    assert bloc.locator(".bm button", has_text="Annuler les 2 lignes").count() == 1
+    assert erreurs == []
+    page.close()

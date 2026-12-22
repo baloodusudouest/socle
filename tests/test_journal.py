@@ -565,3 +565,41 @@ def test_annulation_lente_ne_fige_pas_la_boucle(tmp_path):
 
     asyncio.run(scenario())
     assert j.ligne(n)["annulee"] is True
+
+
+# ---------------------------------------------------------------- 0.18.0 : annuler qui efface (appui maintenu)
+
+def test_maintenir_porte_par_la_ligne_et_par_son_geste(j):
+    Valeurs(j)
+    simple = j.ecrire("valeur", "Date changée", "ecran", avant={"a": 0}, apres={"a": 1}, annulable=True)
+    with j.geste("Dates de la nuit", "automatique"):
+        ajout = j.ecrire("valeur", "Date ajoutée", "automatique", avant={"b": 0}, apres={"b": 1}, annulable=True,
+                         maintenir=True)
+        autre = j.ecrire("valeur", "Date corrigée", "automatique", avant={"a": 0}, apres={"a": 1}, annulable=True)
+    fige = j.ecrire("valeur", "Sans retour", "ecran", maintenir=True)
+    par_id = {ligne["id"]: ligne for ligne in j.lister()["lignes"]}
+    assert "maintenir" not in par_id[simple] and "geste_maintenir" not in par_id[simple]
+    assert "maintenir" not in par_id[fige]                              # rien à annuler : rien à maintenir
+    assert par_id[ajout]["maintenir"] is True and par_id[ajout]["geste_maintenir"] is True
+    assert "maintenir" not in par_id[autre] and par_id[autre]["geste_maintenir"] is True
+    assert j.ligne(autre)["geste_maintenir"] is True
+    j.annuler(ajout)
+    assert "geste_maintenir" not in j.ligne(autre) and "maintenir" not in j.ligne(ajout)
+
+
+def test_base_d_avant_gagne_la_colonne_sans_rien_perdre(tmp_path):
+    chemin = tmp_path / "journal.db"
+    ancien = historique.SCHEMA.replace(",\n    maintenir INTEGER NOT NULL DEFAULT 0", "")
+    assert "maintenir" not in ancien
+    cx = sqlite3.connect(chemin)
+    cx.executescript(ancien)
+    cx.execute("INSERT INTO lignes (ts, le, quoi, phrase, origine, annulable) VALUES "
+               "(1, '2026-12-01T10:00:00+01:00', 'x', 'Ancienne ligne', 'ecran', 1)")
+    cx.commit()
+    cx.close()
+    j = Journal(chemin)
+    Journal(chemin)                                                      # deux démarrages : pas d'erreur
+    n = j.ecrire("x", "Nouvelle", "ecran", annulable=True, maintenir=True)
+    nouvelle, vieille = j.lister()["lignes"]
+    assert nouvelle["id"] == n and nouvelle["maintenir"] is True
+    assert vieille["phrase"] == "Ancienne ligne" and "maintenir" not in vieille

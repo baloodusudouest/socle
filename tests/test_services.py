@@ -211,3 +211,36 @@ def test_reglages_du_lien_publies_par_leur_nom_seulement():
     assert reg.liste()["contrat"] == 3                 # ajout sans changer le contrat : un ancien Anneau l'ignore
     with pytest.raises(ValueError):
         maison.Services("x").ajouter("a", "A", lit="", ecrit="", reglages_lien=[("Pas Bon!", "x")])
+
+
+# ---------------------------------------------------------------- 0.18.0 : « En attente »
+
+def test_attente_dit_quoi_et_n_est_jamais_rouge():
+    attendu = {"phrase": "Aucun taux publié par Dîme pour l'instant."}
+    reg = maison.Services("essai", delai_s=0)
+    reg.ajouter("dime", "Dîme", lit="Les taux.", ecrit="Rien.", attente=lambda: attendu["phrase"],
+                essai=lambda: (False, "Pas de réponse."))
+    reg.ajouter("home-assistant", "Home Assistant", lit="Rien.", ecrit="Rien.",
+                attente="Home Assistant vient lire : pas encore venu.")
+    f, h = reg.liste()["services"]
+    assert f["etat"] == "attente" and f["detail"] == attendu["phrase"]
+    assert h["etat"] == "attente" and h["detail"].startswith("Home Assistant vient lire")
+    f = reg.verifier("dime")                                    # essai raté : toujours pas rouge tant qu'on attend
+    assert f["etat"] == "attente" and f["detail"] == attendu["phrase"] and f["verifie_le"]
+    assert asyncio.run(reg.verifier_async("dime"))["etat"] == "attente"
+    attendu["phrase"] = None                                    # plus rien à attendre : l'état ordinaire revient
+    assert reg.liste()["services"][0]["etat"] == "ne_repond_pas"
+    assert reg.liste()["contrat"] == 3 and "attente" in maison.ETATS_SERVICE
+
+
+def test_attente_sans_effet_si_pas_relie_ou_illisible():
+    def casse():
+        raise RuntimeError("base fermée")
+    reg = maison.Services("essai")
+    reg.ajouter("a", "A", lit="", ecrit="", regle=False, attente="On attend.")
+    reg.ajouter("b", "B", lit="", ecrit="", attente=casse)
+    a, b = reg.liste()["services"]
+    assert a["etat"] == "pas_relie" and a["detail"] is None
+    assert b["etat"] == "relie" and b["detail"] is None
+    with pytest.raises(ValueError):
+        maison.Services("x").ajouter("c", "C", lit="", ecrit="", genre="source", attente="On attend.")

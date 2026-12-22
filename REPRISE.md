@@ -2,6 +2,11 @@
 
 Fichier à lire en premier dans une nouvelle session, et à mettre à jour à chaque fin de session, dans le même commit que le code.
 
+## État (22/12/2026) — 0.18.0 : état `attente` des fiches Connexion (`attente=` ; contrat 3 inchangé), `maintenir=True` du Journal (appui maintenu quand annuler efface), heures de copie réservées (`HEURES_COPIE`, `heure_copie`). Jamais essayé sur la vraie installation.
+- **À recopier** : `maison.py`, `services/`, `journal.py` (`--journal`), `Journal.svelte`, `BoutonMaintenu.svelte` (corrigé : clic court puis appui).
+- **Chez l'Anneau** : ajouter `attente` à `MOTS` et au voyant gris de `FichesAppli.svelte` en même temps que la recopie de `maison.py` (sinon le mot brut « attente » s'affiche).
+- **Dans les applis** : poser `attente=` (Bastide, fiche Dîme) et `maintenir=True` (carnet) ; retirer les heures écrites en dur (`HEURE_COPIE` de Projectionniste, Registre, Kit d'urgence, l'Anneau). Dîme, Racines et Bac à sable n'appellent pas `planifier_copie` : leur `journal.db` n'est pas copié la nuit.
+
 ## État (21/12/2026) — 0.17.9 : règle commune des boutons à bascule (`aria-pressed`) dans `Button` : choisi = fond `--app`, texte `--app-contraste` ; pas choisi = transparent, pourtour `--app`, texte `--app-texte` ; sortie `data-selection="propre"`. À recopier (`button.svelte`) ; retirer dans l'appli les `aria-pressed:…` qui contredisent, ou marquer `data-selection="propre"`. Jamais essayé sur la vraie installation.
 
 ## État (21/12/2026) — 0.17.8 : l'annulation d'une ligne du Journal tourne dans un fil (`run_in_threadpool`) : elle ne fige plus l'appli. À rediffuser (`journal.py`) avec 0.17.5 à 0.17.7. Jamais essayé sur la vraie installation.

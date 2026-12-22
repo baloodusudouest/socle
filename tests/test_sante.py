@@ -452,8 +452,9 @@ def test_heure_de_paris_avec_tz_utc(tz_utc, paris):
 
 def test_heures_etalees():
     heures = list(maison.HEURES_COPIE.values())
-    assert len(set(heures)) == len(heures) == 9
-    assert all("01:00" <= x <= "02:50" for x in heures) and maison.HEURES_COPIE["carnet"] == "01:00"
+    assert len(set(heures)) == len(heures) == len(maison.HEURES_COPIE) == 17
+    assert all(int(x[-1]) in (0, 5) for x in heures)
+    assert all("00:50" <= x <= "02:55" for x in heures) and maison.HEURES_COPIE["carnet"] == "01:00"
 
 
 def test_planifier_copie_dans_un_fil_sous_la_tache(tmp_path, monkeypatch):
@@ -526,3 +527,27 @@ def test_copie_avec_ouverture_propre_a_l_appli(tmp_path):
     assert r["ok"] is True
     assert ("chiffree.db", True) in appels and any(n.endswith(".partiel") and not ro for n, ro in appels)
     assert sqlite3.connect(tmp_path / "copies" / "chiffree-derniere.db").execute("SELECT x FROM t").fetchall() == [(1,)]
+
+
+def test_heure_reservee_ou_repli_calcule():
+    assert maison.heure_copie("bastide") == maison.HEURES_COPIE["bastide"] == "02:50"
+    assert [maison.HEURES_COPIE[a] for a in ("kit-urgence", "projectionniste", "anneau")] == ["02:40", "02:35", "02:30"]
+    for nom in ("appli-inconnue", "autre", "x"):
+        h = maison.heure_copie(nom)
+        assert h == maison.heure_copie(nom) and "01:00" < h < "03:00" and int(h[-1]) % 5
+        assert h not in maison.HEURES_COPIE.values()
+
+
+def test_planifier_copie_d_une_appli_inconnue_prend_le_repli(tmp_path, monkeypatch):
+    monkeypatch.setattr(maison, "TACHES", maison.Taches())
+    vues = []
+
+    def prochaine(heure):
+        vues.append(heure)
+        return datetime.now(timezone.utc)
+
+    monkeypatch.setattr(maison, "prochaine_copie", prochaine)
+    base = tmp_path / "x.db"
+    creer_base(base)
+    asyncio.run(maison.planifier_copie("appli-inconnue", [base], tmp_path / "copies", tours=1))
+    assert vues == [maison.heure_copie("appli-inconnue")]
