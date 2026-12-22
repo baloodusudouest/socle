@@ -5,6 +5,7 @@ par l'Anneau, /api/maison/a-traiter), socle 0.17.0 (voir VERSION_SOCLE ;
 0.17.0 : réglages secrets jamais renvoyés (Reglages(secrets=…), vue(), ValeurRefusee), lire_changelog, état « ok »
 d'une copie réussie relue sur disque au démarrage ;
 0.18.0 : état « attente » d'une fiche (Services.ajouter(attente=…)), heures de copie de nuit réservées à chaque appli
+0.18.1 : deux bases de même nom et d'extensions différentes (journal.db, journal.sqlite) ont chacune leur copie de nuit
 et repli calculé (heure_copie)).
 
 Fichier de référence : baloodusudouest/socle, app/maison.py. Il est copié TEL QUEL dans chaque appli
@@ -76,7 +77,7 @@ from pathlib import Path
 
 CONTRAT = 3                   # contrat des fiches « Connexion » (lu par l'Anneau : ne pas changer pour le contrat 4)
 CONTRAT_A_TRAITER = 1         # 0.12.0 : forme de /api/maison/a-traiter (contrat 4)
-VERSION_SOCLE = "0.18.0"      # version du socle d'où vient ce fichier (publiée dans /health : version_socle) ; écrite par tools/diffuser_maison.py
+VERSION_SOCLE = "0.18.1"      # version du socle d'où vient ce fichier (publiée dans /health : version_socle) ; écrite par tools/diffuser_maison.py
 VRAI = {"oui", "1", "true", "yes", "vrai"}
 FAUX = {"non", "0", "false", "no", "faux"}
 
@@ -785,6 +786,20 @@ def _nom_copie(chemin) -> str:
     return Path(chemin).stem
 
 
+def _noms_copies(chemins) -> list[str]:
+    """0.18.1 : nom de chaque copie (le nom de la base sans son extension). Deux bases de même nom et d'extensions
+    différentes (journal.db et journal.sqlite) gardent l'extension dans le nom quand elle n'est pas « .db »
+    (journal-sqlite-derniere.db) ; les noms des copies déjà en place ne changent pas."""
+    simples = [_nom_copie(c) for c in chemins]
+    noms = []
+    for c, nom in zip(chemins, simples):
+        suffixe = Path(c).suffix.lower()
+        if simples.count(nom) > 1 and suffixe and suffixe != ".db":
+            nom = f"{nom}-{suffixe.lstrip('.')}"
+        noms.append(nom)
+    return noms
+
+
 def _ecrire_copie_json(dossier: Path, resultat: dict) -> None:
     tmp = dossier / "copie.json.tmp"
     tmp.write_text(json.dumps(resultat, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -821,7 +836,7 @@ def copier_bases(chemins, dossier, ouvrir=None) -> dict:
     ouvrir = ouvrir or _ouvrir_sqlite
     dossier = Path(dossier)
     chemins = [Path(c) for c in chemins]
-    noms = [_nom_copie(c) for c in chemins]
+    noms = _noms_copies(chemins)
     if len(set(noms)) != len(noms):
         raise ValueError("deux bases portent le même nom : copies impossibles à distinguer")
     bases = [c.name for c in chemins]
@@ -1513,4 +1528,4 @@ def empreinte_interface(chemin: str | Path) -> tuple[str, str]:
         return "", hashlib.sha256(texte.rstrip("\n").encode("utf-8")).hexdigest()[:16]
     corps, fin = texte.rsplit(MARQUE_INTERFACE, 1)
     return fin.replace("-->", "").strip(), hashlib.sha256(corps.rstrip("\n").encode("utf-8")).hexdigest()[:16]
-# empreinte: d4b90f068179fd79
+# empreinte: 29bc508abc8dea22

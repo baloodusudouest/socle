@@ -52,7 +52,7 @@ from . import maison
 
 MAX_ID = 2**62                # au-delà : aucune ligne (SQLite refuse les entiers plus grands)
 MAX_PAGE = 100_000
-VERSION_SOCLE = "0.18.0"      # version du socle d'où vient ce fichier ; écrite par tools/diffuser_maison.py
+VERSION_SOCLE = "0.18.1"      # version du socle d'où vient ce fichier ; écrite par tools/diffuser_maison.py
 ORIGINES = ("ecran", "automatique", "externe")
 PAR_PAGE = 50
 JOURS_CONSERVES = 400         # une ligne plus vieille est purgée chaque nuit
@@ -516,4 +516,4 @@ def monter(app, session_ok, exiger_ecriture, journal: Journal | None = None) -> 
         return await run_in_threadpool(agir, request, lambda j: {"ok": True, **j.annuler(id, le, phrase)})
 
     app.include_router(routeur)
-# empreinte: 2dcc13a08d9a6524
+# empreinte: 1cbb27fc444eb3a3

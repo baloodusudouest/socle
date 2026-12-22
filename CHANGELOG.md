@@ -1,5 +1,8 @@
 # Journal des versions
 
+## 0.18.1 — 22 décembre 2026 (copies de nuit de deux bases de même nom)
+- **Copie de nuit** : `copier_bases` nommait la copie d'après le nom de la base sans son extension ; `journal.db` (Journal du socle) et une base propre `journal.sqlite` (Racines) donnaient la même copie et la nuit était refusée. Une base d'extension autre que `.db` qui partage son nom avec une autre garde désormais l'extension dans le nom de sa copie (`journal-sqlite-derniere.db`) ; les noms des copies déjà en place ne changent pas. Vu par DUM-E dans Racines 0.12.0. À recopier : `maison.py`. Jamais essayé sur la vraie installation.
+
 ## 0.18.0 — 22 décembre 2026 (fiche « En attente », annuler qui efface, heures de copie réservées)
 - **Fiches Connexion** : nouvel état `attente` (voyant gris, « En attente », jamais rouge, une phrase dit quoi) pour une fiche que l'autre appli vient lire ou qui attend une donnée d'une autre. `Services.ajouter(…, attente=phrase ou fonction)`. Contrat 3 inchangé : un Anneau pas à jour le montre « Relié », en gris, avec la phrase.
 - **Journal** : `ecrire(…, maintenir=True)` quand annuler la ligne efface une donnée ; « Annuler » (et « Annuler les N lignes » d'un geste qui en contient une) devient alors un appui maintenu. La colonne est ajoutée aux bases existantes au démarrage.

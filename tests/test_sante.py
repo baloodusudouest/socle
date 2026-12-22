@@ -306,6 +306,23 @@ def test_copie_simple_et_copie_json(tmp_path):
     assert len(list(copies.glob("carnet2-*"))) == 1
 
 
+def test_copie_deux_bases_meme_nom_extensions_differentes(tmp_path):
+    """0.18.1 : journal.db (Journal du socle) et journal.sqlite (base propre de l'appli) ont chacune leur copie."""
+    d = tmp_path / "donnees"
+    d.mkdir()
+    a, b = d / "journal.db", d / "journal.sqlite"
+    creer_base(a, 5, wal=False)
+    creer_base(b, 7, wal=False)
+    copies = d / "copies"
+    r = maison.copier_bases([a, b], copies)
+    assert r["ok"] is True
+    noms = sorted(p.name for p in copies.iterdir())
+    assert noms == ["copie.json", "journal-derniere.db", "journal-sqlite-derniere.db"]
+    c = sqlite3.connect(copies / "journal-sqlite-derniere.db")
+    assert c.execute("SELECT count(*) FROM contacts").fetchone()[0] == 7
+    c.close()
+
+
 def test_copie_coherente_pendant_une_ecriture(tmp_path):
     """Un écrivain ajoute des lots de 50 lignes dans une transaction ; chaque copie doit tomber entre deux lots
     (multiple de 50) et passer l'intégrité."""
