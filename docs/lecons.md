@@ -386,3 +386,11 @@ clé    = PBKDF2-SHA256(mot de passe commun, sel "maison-session|", 200 000 tour
 - **Une expression régulière de Playwright tourne en JavaScript** : `\b` n'y connaît pas les lettres accentuées (`\bIgnoré\b` ne trouve jamais « Ignoré »). Écrire la chaîne sans `\b`, ou `exact=True` (pilote Projectionniste 0.7.0).
 - **Un test d'écran qui lit un texte juste après une annonce** peut passer avant que l'écran se relise : attendre le texte (`wait_for`), jamais `assert … in texte(...)` aussitôt après un geste.
 - **Une couleur d'appli n'est pas une couleur de texte** : le violet de Projectionniste et la prune de Comptoir font moins de 4,5:1 sur la carte. Chaque appli dérive `--app-texte` et `--app-contraste` de sa couleur (méthode OKLCH dans `app.css`).
+
+## 32. Un composant commun d'affichage (parcours en frise, socle 0.19.0, 22/12/2026)
+
+- **Le composant dessine, l'appli calcule** : statuts, dates, étape en cours arrivent prêts. Le repli sur les seuls statuts ne remplace pas la règle de l'appli (dates d'ouverture).
+- **Une ligne cliquable faite avec le bouton du socle** doit défaire ses valeurs de bouton (`h-auto`, `whitespace-normal`, `shrink`, `justify-start`), sinon un nom long déborde à 360 px. Le pourtour de l'appli reste (§ 12) ; l'état « ouvert » se marque en plus.
+- **Un fichier `.ts` partagé** se signe avec `// empreinte: …`, et importe ses voisins avec l'extension (`./dates.ts`) : Node peut alors le tester seul (`--experimental-strip-types`), sans vitest.
+- **`[class*=size-]` attrape tous les boutons** du socle (leur classe de base contient `size-`) : un test qui écarte ainsi les boutons-icônes n'en mesure aucun.
+

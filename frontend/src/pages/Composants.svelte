@@ -12,6 +12,7 @@
   import BoutonMaintenu from '$lib/components/BoutonMaintenu.svelte'
   import BoutonLong from '$lib/components/BoutonLong.svelte'
   import IconesLigne from '$lib/components/IconesLigne.svelte'
+  import FriseEtapes from '$lib/components/FriseEtapes.svelte'
   import { dateCourte, dateHeure, ilYA, nuits, libelleNuits } from '$lib/dates.ts'
   import Pencil from '@lucide/svelte/icons/pencil'
   import Copy from '@lucide/svelte/icons/copy'
@@ -66,6 +67,19 @@
     { id: 'supprimer', nom: 'Supprimer', icone: Trash2, supprimer: true, onclick: () => (efface = `Supprimé : ${l}`) },
   ]
   const exemple = new Date(2026, 11, 20, 11, 6, 0)
+
+  // 0.19.0 : parcours en frise. Étapes inventées, déjà calculées (le composant ne calcule rien) : les six statuts.
+  const etapes = [
+    { id: 'profil', nom: 'Fiche à jour', statut: 'fait', date: '2027-01-01', confiance: 'vert', force: '2027-01-04' },
+    { id: 'gestes', nom: 'Gestes avant la fin de l’année', statut: 'date_passee', date: '2026-12-31', confiance: 'vert' },
+    { id: 'papiers', nom: 'Papiers rassemblés', statut: 'manque', date: '2027-04-10', confiance: 'orange',
+      detail: 'À toi : déposer 2 papiers.', retiree: '2027-04-12' },
+    { id: 'analyse', nom: 'Analyse et vérification', statut: 'en_cours', date: '2027-04-10', confiance: 'rouge',
+      detail: 'À toi : saisir 3 lignes.' },
+    { id: 'options', nom: 'Options à vérifier', statut: 'sans_objet' },
+    { id: 'avis', nom: 'Réponse reçue et comparée à ce qui avait été envoyé', statut: 'a_venir', date: null },
+  ]
+  let ouverte = $state('analyse')
 </script>
 
 <header class="mb-5">
@@ -181,6 +195,18 @@
     <Repliable titre="Courte liste" nombre={courte.length}>
       <ul class="divide-y">{#each courte as l}<li class="px-2 py-2 text-secondaire">{l}</li>{/each}</ul>
     </Repliable>
+  </Tuile>
+
+  <Tuile etiquette="Parcours en frise" class="md:col-span-2">
+    <FriseEtapes {etapes} {ouverte} courante="analyse" titre="Un parcours d’exemple" onchoisir={(id) => (ouverte = id)}>
+      {#snippet panneau(etape)}
+        <p class="text-secondaire text-muted-foreground" data-panneau={etape.id}>Le contenu de l'étape vient de l'appli.</p>
+      {/snippet}
+    </FriseEtapes>
+  </Tuile>
+
+  <Tuile etiquette="Parcours en consultation" class="md:col-span-2">
+    <FriseEtapes {etapes} courante="analyse" titre="Sur iPhone" lectureSeule />
   </Tuile>
 
   <Tuile etiquette="Texte">

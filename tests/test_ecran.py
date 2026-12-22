@@ -640,11 +640,15 @@ def test_un_seul_bouton_plein_par_bloc_et_hauteur_commune(navigateur, adresse, t
         return sortie
     }""")
     assert plein == [], f"plus d'un bouton plein dans : {plein}"
-    hauteurs = page.evaluate("""() => [...document.querySelectorAll('[data-slot=button]')]
-        .filter((b) => b.getBoundingClientRect().height > 0 && b.getAttribute('data-slot') === 'button' && !b.matches('[class*=size-]') && !b.getAttribute('aria-label'))
-        .map((b) => Math.round(b.getBoundingClientRect().height))""")
+    # Tous les boutons du socle sont mesurés, icônes comprises ; seules les lignes d'étape de la frise (hautes par nature) non.
     attendu = 40 if taille == "pc" else 44
-    assert set(hauteurs) <= {attendu}, (attendu, sorted(set(hauteurs)))
+    mesures = page.evaluate("""() => [...document.querySelectorAll('[data-slot=button]')]
+        .filter((b) => b.getBoundingClientRect().height > 0 && !b.matches('[data-etape-bouton]'))
+        .map((b) => [(b.getAttribute('aria-label') || b.textContent).trim(), Math.round(b.getBoundingClientRect().height)])""")
+    fautifs = [(nom, h) for nom, h in mesures if h != attendu]
+    assert not fautifs, (attendu, fautifs)
+    if page_hash in ("reglages", "composants"):
+        assert mesures, "aucun bouton mesuré"
     assert erreurs == []
     page.close()
 
@@ -1138,5 +1142,98 @@ def test_journal_annuler_qui_efface_demande_l_appui_maintenu(navigateur, adresse
     page.wait_for_timeout(300)
     assert annulations[-1].endswith("/api/journal/2/annuler")
     assert bloc.locator(".bm button", has_text="Annuler les 2 lignes").count() == 1
+    assert erreurs == []
+    page.close()
+
+
+# ---------------------------------------------------------------- 0.19.0 : parcours en frise
+
+MOTS_FRISE = {"fait": "Fait", "date_passee": "Date passée", "manque": "Il manque quelque chose", "en_cours": "En cours",
+              "sans_objet": "Sans objet", "a_venir": "À venir"}
+
+
+def _couleur(page, variable):
+    return page.evaluate("""(v) => { const s = document.createElement('i'); s.style.color = `var(${v})`
+        document.body.append(s); const c = getComputedStyle(s).color; s.remove(); return c }""", variable)
+
+
+@pytest.mark.parametrize("taille", [*TAILLES, "limite", "moyen"])
+def test_frise_statuts_couleurs_panneau_et_largeur(navigateur, adresse, taille):
+    page, erreurs = ouvrir(navigateur, adresse, taille, "composants")
+    frise = page.locator("[data-frise=complete]")
+    liste = frise.get_by_role("list", name="Un parcours d’exemple")
+    assert liste.evaluate("e => e.tagName") == "OL" and liste.locator("> li").count() == 6
+    rouge, orange = _couleur(page, "--destructive"), _couleur(page, "--relancer")
+    for statut, mot in MOTS_FRISE.items():
+        ligne = liste.locator(f"> li[data-etape={statut}]")
+        texte = ligne.locator("[data-statut]")
+        assert texte.inner_text() == mot
+        couleur = texte.evaluate("e => getComputedStyle(e).color")
+        assert (couleur == rouge) == (statut == "date_passee") and (couleur == orange) == (statut == "manque"), statut
+    # dates, mention neutre par date, confirmation tombée et confirmation à la main
+    liste.get_by_text("confirmé à la main le 4 janv. 2027").wait_for()
+    liste.get_by_text("confirmation retirée le 12 avr. 2027 : les données ont changé").wait_for()
+    assert liste.locator("li[data-etape=fait] [data-date]").inner_text() == "1 janv. 2027"
+    mentions = {"manque": "date provisoire", "en_cours": "date non vérifiée"}
+    for statut, mot in mentions.items():
+        assert liste.locator(f"li[data-etape={statut}] [data-mention]").inner_text().strip() == mot
+    assert liste.locator("[data-mention]").count() == 2                       # « vérifiée » n'affiche rien
+    assert liste.locator("li[data-etape=a_venir] [data-date]").inner_text() == "date non publiée"
+    assert liste.locator("li[data-etape=sans_objet] [data-date]").count() == 0
+    # la date et sa mention restent neutres : orange et rouge ne disent que des statuts
+    neutre = _couleur(page, "--muted-foreground")
+    for element in liste.locator("[data-date], [data-mention]").all():
+        assert element.evaluate("e => getComputedStyle(e).color") == neutre
+    colores = liste.evaluate("""(ol, c) => [...ol.querySelectorAll('*')]
+        .filter((e) => c.includes(getComputedStyle(e).backgroundColor))
+        .map((e) => e.closest('[data-marque]')?.dataset.marque ?? 'hors marque')""", [rouge, orange])
+    assert sorted(colores) == ["date_passee", "manque"]
+    # étape en cours annoncée ; choisir ouvre le panneau sans changer l'étape en cours
+    en_cours = liste.locator("[aria-current=step]")
+    assert en_cours.count() == 1 and "Analyse et vérification" in en_cours.inner_text()
+    assert en_cours.get_attribute("aria-expanded") == "true"
+    page.locator("[data-panneau=analyse]").wait_for()
+    liste.get_by_role("button", name="Papiers rassemblés").click()
+    page.locator("[data-panneau=papiers]").wait_for()
+    frise.get_by_role("heading", name="3. Papiers rassemblés").wait_for()
+    assert "Analyse et vérification" in liste.locator("[aria-current=step]").inner_text()
+    # clavier : flèches, début, fin (sans sortir de la liste), Entrée ouvre
+    premier = liste.get_by_role("button", name="Fiche à jour")
+    premier.focus()
+    for touche, attendu in (("ArrowUp", "Fiche à jour"), ("ArrowDown", "Gestes avant"), ("End", "Réponse reçue"),
+                            ("ArrowDown", "Réponse reçue"), ("Home", "Fiche à jour")):
+        page.keyboard.press(touche)
+        assert attendu in page.evaluate("document.activeElement.textContent"), touche
+    page.keyboard.press("Enter")
+    page.locator("[data-panneau=profil]").wait_for()
+    # 900 px et plus : panneau à droite de la frise ; plus étroit : dessous
+    a, b = liste.bounding_box(), frise.locator("section").bounding_box()
+    if taille in ("pc", "limite"):
+        assert b["x"] >= a["x"] + a["width"]
+    else:
+        assert b["y"] >= a["y"] + a["height"]
+    for ligne in liste.locator("[data-etape-bouton]").all():          # rien de coupé dans une ligne ; cible de 44 px
+        assert ligne.evaluate("e => e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().height >= 44")
+    sans_debordement(page)
+    assert erreurs == []
+    page.close()
+
+
+@pytest.mark.parametrize("taille", TAILLES)
+def test_frise_en_consultation_sans_bouton_ni_ecriture(navigateur, adresse, taille):
+    page, erreurs = ouvrir(navigateur, adresse, taille, "composants")
+    demandes = []
+    page.on("request", lambda r: demandes.append(r.method) if r.method != "GET" else None)
+    frise = page.locator("[data-frise=lecture]")
+    lignes = frise.locator("ol > li")
+    lignes.first.wait_for()
+    assert lignes.count() == 2                                        # l'étape en cours et la suivante
+    assert "4. Analyse et vérification" in lignes.nth(0).inner_text() and lignes.nth(0).get_attribute("aria-current") == "step"
+    assert "6. Réponse reçue" in lignes.nth(1).inner_text()           # « sans objet » sauté
+    assert lignes.nth(1).get_attribute("aria-current") is None
+    assert frise.locator("button, a, input, select, [data-panneau]").count() == 0
+    lignes.nth(0).click()
+    assert demandes == []
+    sans_debordement(page)
     assert erreurs == []
     page.close()

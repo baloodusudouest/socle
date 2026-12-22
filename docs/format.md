@@ -20,7 +20,7 @@ Il remplace le « document du socle » annoncé dans `REPRISE.md`. Mis à jour l
 | **Titres** | Un titre d'écran, **sans surtitre de navigation** (ni nom de l'appli, ni fil « Dater › Pellicule » au-dessus). Un **surtitre de contenu** reste permis quand il fait partie de ce qu'on montre (« La Récidive · n° 3 » au-dessus du nom d'un livret). Un titre de liste ne répète pas le titre de l'écran |
 | **Habillage** | Fonds neutres chauds, filets fins, **toujours sombre** (depuis le 13/11/2026 : le thème clair est retiré, quel que soit le réglage de l'appareil, pour que toutes les applis se ressemblent ouvertes seules ou dans l'Anneau). Inter. Titres d'écran grands et fins. Le contenu commence au bord du rail, jamais centré avec une marge vide à gauche |
 | **Couleur** | Une par appli (`--app`), avec deux variantes calculées dans `app.css` : `--app-texte` (texte, compteur, anneau de focus : au moins 4,5:1 sur la carte) et `--app-contraste` (texte posé sur `--app`). Elle porte l'onglet actif, la sélection, les compteurs et le **pourtour des boutons** (§ 12). **L'orange et le rouge sont réservés** aux alertes et aux gestes Relancer et Supprimer : jamais un liseré, une pastille ou une sélection décorative en orange ou en rouge, et **aucune appli n'a une couleur rouge ou orange** (Projectionniste, Kit d'urgence et Comptoir recolorés le 20/12/2026) |
-| **Signature** | Chaque appli garde ce qui la distingue (l'anneau de progression de carnet, la frise de Bastide, l'aperçu de la publication de Gazette) |
+| **Signature** | Chaque appli garde ce qui la distingue (l'anneau de progression de carnet, le graphique « L'argent de l'année » de Bastide, l'aperçu de la publication de Gazette). La frise d'étapes, elle, est **commune** (§ 14) : à l'écran, le mot « frise » ne désigne que le parcours |
 | **Ton** (0.17.0) | **Tutoiement** partout. Des mots du quotidien, jamais un nom technique à l'écran (§ 11, avec ses deux exceptions) |
 | **Échelle** (0.13.0) | Huit tailles nommées dans `app.css` (`--text-mini` 10 px, `--text-petit` 12, `--text-secondaire` 14, `--text-courant` 15, `--text-intertitre` 18, `--text-grand` 24, `--text-titre` 32, `--text-affiche` 40), en classe (`text-petit`) ou en CSS (`var(--text-petit)`) ; trois ou quatre par écran au plus. Espaces : multiples de 4 px (`p-3`, ou `calc(var(--spacing) * 3)` dans le CSS écrit à la main). Aucune taille au jugé (`0.82rem`, `0.35rem`, `text-[0.95rem]`), dans le socle compris (0.17.0 corrige `.etiquette` à 11,52 px, `FicheService` à 15,2 px et la barre d'onglets iPhone à 10,4 px) |
 | **Formulaires** (0.13.0) | Chaque champ dans `Champ` (`lib/components/Champ.svelte`) : libellé, aide, et **l'erreur sous le champ en cause** (prop `erreur`, `aria-invalid`). Une erreur du serveur qui porte sur un champ renvoie `{"detail": …, "champ": "nom_du_champ"}` ; `api.js` la remet dans `ErreurApi.champ`. Un réglage qui ne s'explique pas de lui-même porte l'aide « ? » (`Aide`, repris de Dîme en 0.17.0) |
@@ -289,3 +289,26 @@ Ce qui manque partout ou presque : la version dans le rail, l'icône de l'appli,
 2. **Pilote : Projectionniste**, en entier, deux semaines en service ; ce document est corrigé de ce qu'il apprend.
 3. **Une appli par lot**, chaque lot dans cet ordre : secrets, puis Journal et sa migration, puis composants, puis boutons et mise en page en dernier ; carnet et Racines en dernier.
 4. Bac à sable mis à jour à la fin.
+
+## 14. Parcours en frise (22/12/2026, socle 0.19.0)
+
+Pour un travail qui suit des étapes dans l'année (Dîme : une année de revenus ; Bastide : l'année d'un bien loué), un seul composant : `FriseEtapes` (`lib/components/FriseEtapes.svelte`, types et mots dans `lib/frise.ts`), signé et diffusé par `tools/diffuser_maison.py --composants`. Chaque appli recalcule les deux empreintes dans un test (SHA-256, 16 caractères, de tout ce qui précède la marque, fins de ligne finales retirées).
+
+**Il dessine, il ne calcule pas.** L'appli donne des étapes prêtes : `{id, nom, statut, date, confiance, detail, force, retiree}`, l'étape ouverte (`ouverte`, à garder dans l'adresse), l'étape en cours (`courante`, car elle dépend des dates d'ouverture ; sans elle, la première « en cours », puis « il manque », « à venir », « date passée » ; `null` : aucune), `onchoisir(id)`, `titre` et le contenu du panneau (`panneau(etape)`).
+
+| Statut | Mot à l'écran | Dessin |
+|---|---|---|
+| `fait` | Fait | coche, couleur de l'appli |
+| `en_cours` | En cours | anneau, couleur de l'appli |
+| `manque` | Il manque quelque chose | point orange |
+| `a_venir` | À venir | cercle neutre |
+| `sans_objet` | Sans objet | tiret gris, nom grisé |
+| `date_passee` | Date passée | point rouge |
+
+- **Une couleur = un sens** : couleur de l'appli, fait ou en cours ; **orange**, à toi d'agir ou de vérifier ; **rouge**, trop tard ou bloquant ; vert, vérifié sur papier ou sur règle ; gris, rappel ou sans objet. Le statut est **toujours dit en mots**.
+- **La confiance d'une date** (`confiance`, une par date) **ne prend pas de couleur** : orange et rouge restent réservés aux statuts. Elle s'écrit en petit texte neutre à côté de la date : « date provisoire » (`orange`), « date non vérifiée » (`rouge`) ; une date vérifiée (`vert`) n'ajoute rien. `date: null` : « date non publiée », en texte neutre ; `date` absente : l'étape n'a pas de date. Une date non publiée ne passe jamais en « date passée » (à l'appli de le tenir). On n'invente jamais une date.
+- **Confirmation à la main** : « confirmé à la main le … » (`force`) ; tombée : « confirmation retirée le … : les données ont changé » (`retiree`).
+- **Étape en cours** : une étape en « date passée » ne masque jamais la suite.
+- **PC (900 px et plus)** : frise à gauche, panneau à droite ; plus étroit, le panneau dessous. Liste ordonnée, `aria-current="step"` sur l'étape en cours ; l'étape ouverte porte un liseré à la couleur de l'appli ; flèches, Début, Fin, Entrée.
+- **Années** : toujours en clair (« Revenus 2026, à déclarer en 2027 »), jamais « N », « N+1 » ni « année fiscale » seuls.
+- **iPhone, consultation sans écriture** (`lectureSeule`) : l'étape en cours et la suivante (ni faite ni sans objet), aucun bouton, aucun panneau. L'écran iPhone d'une appli à parcours n'a ni saisie ni `POST` en arrière-plan ; l'appli le prouve par un test réseau (le composant seul ne peut pas le garantir).

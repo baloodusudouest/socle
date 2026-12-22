@@ -2,6 +2,10 @@
 
 Fichier à lire en premier dans une nouvelle session, et à mettre à jour à chaque fin de session, dans le même commit que le code.
 
+## État (22/12/2026) — 0.19.0 : parcours en frise (`FriseEtapes.svelte`, `frise.ts`, `format.md` § 14, `diffuser_maison.py --composants`), pour Dîme 2.0.0 et Bastide 3.0.0. Jamais essayé sur la vraie installation (vrai iPhone, Safari, lecteur d'écran).
+- **À recopier** : `python tools/diffuser_maison.py --composants ../dime ../bastide` (le diffuseur recopie aussi `maison.py` et `services/`), puis un test d'empreinte dans chaque appli.
+- **Dans les applis** : passer `courante` (règle des dates d'ouverture) et `ouverte` (adresse) ; le test réseau « aucun POST » de l'écran iPhone est à elles.
+
 ## État (22/12/2026) — 0.18.0 : état `attente` des fiches Connexion (`attente=` ; contrat 3 inchangé), `maintenir=True` du Journal (appui maintenu quand annuler efface), heures de copie réservées (`HEURES_COPIE`, `heure_copie`). Jamais essayé sur la vraie installation.
 - **À recopier** : `maison.py`, `services/`, `journal.py` (`--journal`), `Journal.svelte`, `BoutonMaintenu.svelte` (corrigé : clic court puis appui).
 - **Chez l'Anneau** : ajouter `attente` à `MOTS` et au voyant gris de `FichesAppli.svelte` en même temps que la recopie de `maison.py` (sinon le mot brut « attente » s'affiche).

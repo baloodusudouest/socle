@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.19.0 — 22 décembre 2026 (parcours en frise)
+- **Nouveau composant commun** `FriseEtapes.svelte`, avec `frise.ts` : des étapes déjà calculées (six statuts dits en mots, la confiance d'une date en petit texte neutre, « date non publiée », confirmation à la main ou retirée), la frise à gauche et le panneau de l'étape ouverte à droite, et une forme de consultation pour iPhone (étape en cours et suivante, sans aucun geste).
+- `tools/diffuser_maison.py --composants` : signe et copie les deux fichiers (nouvelle marque `// empreinte:` pour le `.ts`).
+- Démonstration dans « Composants » ; `docs/format.md` § 14 (et ligne « Signature » : la frise n'est plus propre à Bastide) ; `docs/lecons.md` § 32.
+- À recopier dans Dîme et Bastide : `--composants`. Jamais essayé sur la vraie installation (ni vrai iPhone ou Safari, ni lecteur d'écran réel).
+
 ## 0.18.1 — 22 décembre 2026 (copies de nuit de deux bases de même nom)
 - **Copie de nuit** : `copier_bases` nommait la copie d'après le nom de la base sans son extension ; `journal.db` (Journal du socle) et une base propre `journal.sqlite` (Racines) donnaient la même copie et la nuit était refusée. Une base d'extension autre que `.db` qui partage son nom avec une autre garde désormais l'extension dans le nom de sa copie (`journal-sqlite-derniere.db`) ; les noms des copies déjà en place ne changent pas. Vu par DUM-E dans Racines 0.12.0. À recopier : `maison.py`. Jamais essayé sur la vraie installation.
 
